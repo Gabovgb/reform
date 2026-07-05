@@ -171,6 +171,28 @@ Cuando la hipótesis esté demostrada, el núcleo migra a Rust para rendimiento 
 ## Bitácora de investigación
 
 *Las entradas se ordenan de la más reciente a la más antigua. El proceso es el producto (creo que eso es liberador).*
+---
+## 2026-07-05 — Dominios sin ser dominios
+
+He estado ocupado con muchas tareas en la universidad, ya que estamos a punto de acabar las clases de verano, por lo que no he podido experimentar mucho. Sin embargo hace ya varios días, intenté llevar el motor a un escenario más ambicioso: 20 tarjetas estilo Pinterest en masonry. No funcionó como esperaba.
+
+El jitter persistía. Los objetos peleaban por el mismo espacio vertical aunque hubiera scroll disponible justo abajo. Intenté parches en la pared inferior, cálculo de altura por volumen, desempate por ID en el Solver. 
+
+Cada fix revelaba la misma raíz disfrazada de síntoma distinto.
+
+La raíz: **el motor no tiene noción de espacio vacío disponible para reclamar, solo sabe reaccionar a presión de contacto directo.** Un objeto no sabe que hay un hueco libre más abajo en su columna, solo sabe que algo lo está empujando desde arriba y que la pared lo frena desde abajo.
+
+Lo que falta no es un parche. Es una pieza conceptual que postergué varias veces: alguna forma de que los objetos sepan con quién están relacionados espacialmente, para negociar como grupo antes de competir individualmente contra el mundo exterior.
+
+Pensando en cómo resolverlo sin imponer grupos desde el código, tuve una especie de epifanía y con mucha lucidez se me ocurrió algo a las 3:00 am: ¿y si el magnetismo no solo actuara al contacto, sino a distancia? Un objeto que "siente" a sus vecinos de lejos tendería naturalmente a agruparse con ellos y ese agrupamiento emergería de la física, no de una lista de IDs que yo declare en el código.
+
+Básicamente estaría creando dominios, pero sin declararlos. Grupos que emergen de afinidad física entre cuerpos, no de una jerarquía impuesta.
+
+*"Dominios sin ser dominios"* o bueno, *"Dominios implícitos"*
+
+Eso es coherente con la hipótesis central del proyecto: el layout no debería requerir que el desarrollador organice nada, debería organizarse solo, a partir de las propiedades de cada objeto.
+
+Queda pendiente explorar magnetismo de largo alcance como mecanismo de agrupamiento emergente, así como una forma más inteligente de calcular la altura del contenedor cuando hay muchos objetos. Por ahora, el motor vuelve a su configuración estable de 3 objetos.
 
 ---
 ## 2026-06-27 — Las paredes ahora respetan el stiffness
