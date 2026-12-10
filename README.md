@@ -32,9 +32,9 @@ ReForm explora distintas respuestas a esas preguntas. No parte de que un modelo 
 
 Un **laboratorio experimental para motores de layout 2D adaptativos**.
 
-No es una librería ni un framework. Es un espacio para prototipar y comparar maneras de resolver la distribución de elementos. La física de cuerpos blandos es el primer enfoque que se está explorando, no un compromiso con la arquitectura final.
+No es una librería ni un framework. Es un espacio para prototipar y comparar maneras de resolver la distribución de elementos. La física de cuerpos blandos fue el primer enfoque, no un compromiso con la arquitectura final; ahora la exploración se orienta hacia motores deterministas.
 
-En el prototipo actual, cada elemento se representa como un cuerpo con propiedades físicas:
+En ese primer experimento, cada elemento se representaba como un cuerpo con propiedades físicas:
 
 ```json
 {
@@ -51,7 +51,7 @@ Estas propiedades pertenecen a ese experimento. Otros enfoques podrían necesita
 
 ## Primer experimento: soft body physics
 
-El prototipo actual utiliza **soft body dynamics simplificado en 2D**. Los elementos pueden deformarse al colisionar; cuánto ceden depende de su `rigidez`. Un elemento con rigidez alta resiste la deformación y uno con rigidez baja se adapta con mayor facilidad.
+El primer prototipo probó **soft body dynamics simplificado en 2D**. Los elementos podían deformarse al colisionar; cuánto cedían dependía de su `stiffness`. Un elemento con rigidez alta resistía la deformación y uno con rigidez baja se adaptaba con mayor facilidad.
 
 Las propiedades probadas hasta ahora son:
 
@@ -61,7 +61,7 @@ Las propiedades probadas hasta ahora son:
 | `stiffness` | Resistencia a la deformación |
 | `magnetism` | Fuerza de repulsión entre objetos en colisión |
 
-Todavía está por descubrir si estas propiedades son útiles, si sus significados deben cambiar o si este enfoque es adecuado para el problema.
+Esto no descarta que la física sea útil en otros problemas. La conclusión actual es más acotada: con los requisitos de ReForm, no se justifica que este modelo sea el motor principal.
 
 ## Antecedentes
 
@@ -160,6 +160,23 @@ Rust y WebAssembly podrían ser opciones si las mediciones justifican optimizar 
 ## Bitácora de investigación
 
 *Las entradas se ordenan de la más reciente a la más antigua. El proceso es el producto (creo que eso es liberador).*
+---
+
+## 2026-12-10 — De simulador a motor determinista
+
+Al principio quise que los elementos se comportaran como cuerpos blandos: que se repelieran, cedieran y encontraran un equilibrio. No quería solo un efecto visual. Esperaba que la simulación encontrara la distribución y que ese mismo movimiento sirviera para animarla. Intentaba resolver el layout y animarlo con un solo proceso.
+
+Pasé tardes tratando de entender cómo modelarlo. Me faltaba un ancla física: no encontraba un fenómeno que me ayudara a decidir qué debían significar masa, rigidez y magnetismo para reglas como respetar anchos mínimos, apilar cuando falta espacio o generar scroll cuando falta alto. Las propiedades físicas no expresaban esas intenciones de forma directa, cada comportamiento nuevo parecía pedir otra regla o ajuste.
+
+El rendimiento también daba pistas. El solver compara los cuerpos por pares, así que el número de interacciones crece como O(n²). Eso no demuestra por sí solo que la física sea una mala solución, pero, junto con la dificultad de controlar el resultado, me hizo preguntarme si valía la pena pagar ese costo. Me preocupa terminar reconstruyendo con un simulador caro el mismo tipo de excepciones que quería evitar: CSS con parches sobre parches.
+
+Admitirlo me da algo de derrota. Hace meses sí pensé que podía ser una solución, aunque cara y complicada. No quiero fingir que esa hipótesis quedó refutada para cualquier problema, lo que descubrí es que no logré justificarla ni hacerla funcionar de manera fiable para ReForm. Quitar la velocidad tampoco bastaría: el resultado aún podría depender del estado inicial, del orden de las colisiones o de cuántos pasos se simularon.
+
+Al experimentar con un cálculo determinista encontré otra dirección: obtener primero posiciones y tamaños a partir de las entradas y la estrategia elegida. Así puedo probar reflujo, mínimos, scroll y distintas formas de distribuir los elementos sin pedirle a una simulación que descubra esas reglas por interacción.
+
+**Decisión provisional:** dejar de tratar soft body physics como la solución principal y explorar motores deterministas. “Reversible” significaría que volver al mismo viewport produce la misma geometría, sin importar la secuencia de redimensionamientos. La animación todavía podría existir, incluso tener una sensación física, pero sería una capa separada que sigue los destinos calculados. Si la física vuelve a tener sentido, tendrá que demostrarlo frente a esos requisitos, no ser una decisión tomada de antemano.
+
+El determinismo no es una conclusión nueva, sino un requisito que estaba desde el inicio. La duda ahora es si la simulación física es una forma viable de cumplirlo y si ReForm puede aportar algo realmente distinto a las herramientas que ya existen (si me preguntas a mi, espero que si).
 ---
 
 ## 2026-12-09 — Estudihambre
