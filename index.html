@@ -1,17 +1,71 @@
 <!DOCTYPE html>
 <html lang="es">
-<head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ReForm — Prototipo v0</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        html, body { width: 100%; min-height: 100%; overflow-x: hidden; overflow-y: auto; background: #ffffff; }
-        canvas { display: block; }
-    </style>
-</head>
-<body>
-    <canvas id="app"></canvas>
-    <script type="module" src="/src/main.ts"></script>
-</body>
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>ReForm — Experimento de layout adaptativo</title>
+	</head>
+	<body>
+		<header>
+			<div>
+				<h1>Experimentos de layout adaptativo</h1>
+				<p class="info">Elige una estrategia. Si el contenido supera la altura visible, usa scroll.</p>
+			</div>
+			<div class="controles">
+				<label class="info" for="layout-mode">Estrategia</label>
+				<select id="layout-mode">
+					<option value="masonry" selected>Masonry</option>
+					<option value="rows-intrinsic">Filas: altura propia</option>
+					<option value="rows-stretch">Filas: altura uniforme</option>
+				</select>
+				<div class="control-gap">
+					<label for="gap-control">Gap</label>
+					<input id="gap-control" type="range" min="0" max="32" step="1" value="3" />
+					<output id="gap-value" for="gap-control">3 px</output>
+				</div>
+				<button id="btn-desktop" type="button">Escritorio (1000x560)</button>
+				<button id="btn-tablet" type="button">Tablet (620x520)</button>
+				<button id="btn-mobile" type="button">Móvil (360x520)</button>
+				<button id="btn-add" type="button">+ Añadir elemento</button>
+				<button id="btn-remove" type="button">- Quitar último</button>
+			</div>
+		</header>
+
+		<section class="comparativa" aria-label="Comparativa de estrategias de layout">
+			<div class="comparativa-header">
+				<h2>Comparativa de estrategias</h2>
+				<p>Ocupación incluye los espacios de separación (gap).</p>
+				<p id="layout-status" class="info">Calculando layout...</p>
+			</div>
+			<div class="metricas-grid">
+				<article class="metrica-estrategia" data-layout-metrics="masonry">
+					<h3>Masonry</h3>
+					<p class="metrica-linea"><span>Altura total</span><strong data-metric="contentHeight">—</strong></p>
+					<p class="metrica-linea"><span>Ocupación</span><strong data-metric="fillRatio">—</strong></p>
+					<p class="metrica-linea"><span>Exceso por estirar</span><strong data-metric="stretchOverhead">—</strong></p>
+					<p class="metrica-linea"><span>Δ media de centros</span><strong data-metric="displacement">—</strong></p>
+				</article>
+				<article class="metrica-estrategia" data-layout-metrics="rows-intrinsic">
+					<h3>Filas: altura propia</h3>
+					<p class="metrica-linea"><span>Altura total</span><strong data-metric="contentHeight">—</strong></p>
+					<p class="metrica-linea"><span>Ocupación</span><strong data-metric="fillRatio">—</strong></p>
+					<p class="metrica-linea"><span>Exceso por estirar</span><strong data-metric="stretchOverhead">—</strong></p>
+					<p class="metrica-linea"><span>Δ media de centros</span><strong data-metric="displacement">—</strong></p>
+				</article>
+				<article class="metrica-estrategia" data-layout-metrics="rows-stretch">
+					<h3>Filas: altura uniforme</h3>
+					<p class="metrica-linea"><span>Altura total</span><strong data-metric="contentHeight">—</strong></p>
+					<p class="metrica-linea"><span>Ocupación</span><strong data-metric="fillRatio">—</strong></p>
+					<p class="metrica-linea"><span>Exceso por estirar</span><strong data-metric="stretchOverhead">—</strong></p>
+					<p class="metrica-linea"><span>Δ media de centros</span><strong data-metric="displacement">—</strong></p>
+				</article>
+			</div>
+		</section>
+
+		<main id="stage-wrapper">
+			<canvas id="lienzo" aria-label="Vista previa del layout"></canvas>
+		</main>
+
+		<script type="module" src="/src/main.ts"></script>
+	</body>
 </html>

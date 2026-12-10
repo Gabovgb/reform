@@ -177,6 +177,7 @@ Al experimentar con un cálculo determinista encontré otra dirección: obtener 
 **Decisión provisional:** dejar de tratar soft body physics como la solución principal y explorar motores deterministas. “Reversible” significaría que volver al mismo viewport produce la misma geometría, sin importar la secuencia de redimensionamientos. La animación todavía podría existir, incluso tener una sensación física, pero sería una capa separada que sigue los destinos calculados. Si la física vuelve a tener sentido, tendrá que demostrarlo frente a esos requisitos, no ser una decisión tomada de antemano.
 
 El determinismo no es una conclusión nueva, sino un requisito que estaba desde el inicio. La duda ahora es si la simulación física es una forma viable de cumplirlo y si ReForm puede aportar algo realmente distinto a las herramientas que ya existen (si me preguntas a mi, espero que si).
+
 ---
 
 ## 2026-12-09 — Estudihambre
