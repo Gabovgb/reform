@@ -1,6 +1,6 @@
 # ReForm
 
-> Este repositorio no es una librería, ni tampoco es un framework (todavía?). Es una investigación en progreso, una hipótesis sobre cómo debería funcionar el layout en la web, y el proceso de intentar demostrarla.
+> Este repositorio no es una librería ni un framework (¿todavía?). Es un laboratorio en progreso para experimentar con motores de layout y descubrir qué enfoques resuelven mejor el problema.
 
 ---
 
@@ -12,81 +12,72 @@ Hoy el desarrollador tiene que imaginar cada contexto, escribir cada caso, y rez
 
 Es un sistema frágil porque su modelo mental es el de **cajas con reglas fijas**. Alteras un elemento y desalineas tres componentes abajo. Agregas un breakpoint y introduces un conflicto nuevo. El sistema no sabe **ceder**, solo sabe **obedecer**, y cuando dos reglas se contradicen, falla. No es un problema de sintaxis, es más bien un problema de arquitectura.
 
-CSS ha intentado resolver esto. Flexbox, Grid y Container Queries permiten que los elementos cedan y se adapten sin breakpoints explícitos. Pero lo hacen dentro de la jerarquía del DOM: un padre controla a sus hijos. Lo que CSS no puede hacer es que dos elementos sin relación jerárquica negocien directamente su espacio en función de sus propias restricciones físicas.
+CSS ha intentado resolver esto. Flexbox, Grid y Container Queries permiten que los elementos cedan y se adapten sin breakpoints explícitos. Pero lo hacen dentro de la jerarquía del DOM: un padre controla a sus hijos. ¿Se puede explorar otra forma de distribuir el espacio, donde los elementos negocien directamente entre sí sin depender exclusivamente de esa jerarquía?
 
-Mientras pensaba en una solución, me vino a la mente la naturaleza. El agua no tiene `width`, `height` ni `flex` y sin embargo siempre encuentra la forma de ocupar el espacio disponible. ¿Existe alguna fuerza natural que explique cómo acomodar objetos dentro de un contenedor?
+Mientras pensaba en posibles soluciones, me vino a la mente la naturaleza. El agua no tiene `width`, `height` ni `flex` y, sin embargo, encuentra la forma de ocupar el espacio disponible. ¿Hay algo en esa idea que pueda inspirar otra manera de acomodar objetos dentro de un contenedor?
 
-Empecé investigando mecánica de fluidos y terminé en otro lugar: soft body physics. A veces investigas una cosa y encuentras otra. (Aunque a veces me pregunto si esto no será una aberración innecesaria.)
+Empecé investigando mecánica de fluidos y terminé en otro lugar: soft body physics. A veces investigas una cosa y encuentras otra. Esa fue una primera dirección para el prototipo, no necesariamente la respuesta.
 
 ---
 
 ## La hipótesis
 
-> *Los sistemas de layout basados en reglas fallan en pantallas variables porque modelan el espacio como un problema de lógica. Un sistema basado en física modela el espacio como un problema de energía y los problemas de energía siempre tienen solución (o eso parece).*
+> *¿Es posible encontrar formas de distribuir elementos que se adapten mejor a espacios y restricciones cambiantes? ¿Qué modelos resuelven ese problema de manera más estable, predecible y útil?*
 
-ReForm investiga si ese principio puede aplicarse al layout de interfaces.
+ReForm explora distintas respuestas a esas preguntas. No parte de que un modelo sea el correcto: el objetivo es probar enfoques y aprender qué funciona, en qué condiciones y con qué limitaciones.
 
 ---
 
 ## Qué es ReForm
 
-Un **motor de simulación física aplicado a layout 2D**.
+Un **laboratorio experimental para motores de layout 2D adaptativos**.
 
-No es una librería, y tampoco es un framework, es infraestructura. Lo que se construya encima queda fuera de su alcance.
+No es una librería ni un framework. Es un espacio para prototipar y comparar maneras de resolver la distribución de elementos. La física de cuerpos blandos es el primer enfoque que se está explorando, no un compromiso con la arquitectura final.
 
-La idea es tratar cada componente de interfaz como un cuerpo blando con propiedades físicas:
+En el prototipo actual, cada elemento se representa como un cuerpo con propiedades físicas:
 
 ```json
 {
   "id": "banner",
-  "masa": 90,
-  "rigidez": 0.9,
-  "magnetismo": 15
+  "mass": 90,
+  "stiffness": 0.9,
+  "magnetism": 15
 }
 ```
-> *Esto en realidad es solo una idea, ya veremos mas adelante cual serian las propiedades a tomar en cuenta.*
 
-En CSS, cuando dos reglas colisionan, una se impone y la otra se descarta. En ReForm, la idea es que, cuando dos objetos colisionan, negocian el espacio, ambos pueden ceder, aunque no en la misma medida.
-
-En teoría, si el motor simula las fuerzas entre objetos y encuentra el estado de menor energía, obtendremos una distribución espacial equilibrada para el espacio disponible.
+Estas propiedades pertenecen a ese experimento. Otros enfoques podrían necesitar datos, reglas o algoritmos distintos.
 
 ---
 
-## El modelo físico
+## Primer experimento: soft body physics
 
-ReForm utiliza **soft body dynamics simplificado en 2D**.
+El prototipo actual utiliza **soft body dynamics simplificado en 2D**. Los elementos pueden deformarse al colisionar; cuánto ceden depende de su `rigidez`. Un elemento con rigidez alta resiste la deformación y uno con rigidez baja se adapta con mayor facilidad.
 
-O al menos esa es la idea. A diferencia de los cuerpos rígidos, los objetos en ReForm estan pensados para que puedan deformarse al colisionar. Cuánto ceden depende de su `rigidez`. Un objeto con rigidez alta defiende su espacio. Un objeto con rigidez baja se adapta a lo que queda disponible.
-
-Esto de funcionar, resolveria el problema de los sistemas de constraints: no hay conflicto porque los objetos más rígidos dominan el espacio y los más flexibles se acomodan alrededor. La jerarquía emerge de las propiedades, no de reglas impuestas.
-
-**Propiedades del modelo:**
+Las propiedades probadas hasta ahora son:
 
 | Propiedad | Descripción |
 |-----------|-------------|
-| `masa` | Cuánto espacio defiende el objeto |
-| `rigidez` | Resistencia a la deformación |
-| `magnetismo` | Fuerza de repulsión hacia otros objetos |
+| `mass` | A mayor masa, menor desplazamiento ante una fuerza |
+| `stiffness` | Resistencia a la deformación |
+| `magnetism` | Fuerza de repulsión entre objetos en colisión |
 
----
-
-> *Si me preguntas hoy, estas tres propiedades son suficientes para modelar lo que necesito. Pero no lo sé con certeza, lo descubriré en el prototipo, tal vez incluso puede que reformule el significado de las propiedades.*
+Todavía está por descubrir si estas propiedades son útiles, si sus significados deben cambiar o si este enfoque es adecuado para el problema.
 
 ## Antecedentes
 
-Este no es el primer intento de resolver el problema, y creo que vale la pena entender por qué los anteriores no lograron resolverlo para la web dinámica y multiplataforma:
+Este no es el primer intento de resolver el problema. Revisar propuestas anteriores ayuda a entender sus objetivos, decisiones y limitaciones, y ofrece puntos de comparación para los experimentos de ReForm:
 
 **CCSS — Constraint CSS (Greg Badros, 1999)**
 Propuso un sistema de constraints para layout web. Demostró layouts responsivos que los desarrolladores de hoy todavía no reproducen fácilmente.  La propuesta permaneció ignorada fuera del ámbito académico durante [más de una década](https://gss.github.io/guides/ccss), hasta que Apple rescató el algoritmo Cassowary para su motor AutoLayout.
 
 **Apple AutoLayout (OS X Lion)**
-Tomó las mismas ideas de CCSS e implementó el algoritmo Cassowary. Funciona muy bien en el ecosistema de Apple, pero nunca llegó a la web. Su limitación: resuelve conflictos mediante prioridades numéricas, lo que traslada la responsabilidad al desarrollador de predecir qué restricción debe ceder. En la práctica, sigues modelando el espacio como un problema de lógica.
+Tomó ideas de CCSS e implementó el algoritmo Cassowary. Se usa en el ecosistema de Apple y resuelve conflictos mediante prioridades numéricas. Esto ofrece control explícito, aunque requiere que el desarrollador decida qué restricciones deben ceder.
 
 **Grid Style Sheets (GSS)**
-Intentó traer constraints a la web reemplazando el motor de layout del navegador mediante un hack de posicionamiento absoluto. Mismo modelo mental de prioridades, rendimiento limitado y nula integración con el flujo natural del DOM.
+Intentó llevar constraints a la web usando posicionamiento absoluto. Esa estrategia permitía resolver layouts fuera del flujo habitual del DOM, con compromisos en integración y en la forma de construir interfaces.
 
-**El patrón**
-Todos los intentos anteriores trataron el espacio como un problema de lógica e inecuaciones matemáticas rígidas. Aunque Cassowary es ingenioso y funciona en entornos controlados, históricamente ha demostrado ser una experiencia hostil para el desarrollador cuando se aplica a interfaces dinámicas y multiplataforma: en los inicios de React Native, el equipo intentó usar Cassowary y descubrió que definir flujos dinámicos (como texto) con ecuaciones lineales rígidas era [insostenible](https://news.ycombinator.com/item?id=13125093). ReForm propone modelarlo como un problema de energía, donde la solución emerge de la negociación entre fuerzas, no de la imposición de una regla sobre otra.
+**Lo que ReForm puede aprender**
+Estos enfoques hacen distintos compromisos entre control, flexibilidad, integración y complejidad. No se trata de asumir que uno de ellos es inherentemente mejor, sino de entender qué problema resuelve cada uno y contrastar sus resultados con los experimentos de ReForm. La experiencia de React Native con Cassowary, por ejemplo, dejó preguntas sobre cómo representar contenido dinámico —como el texto— con restricciones lineales rígidas ([contexto](https://news.ycombinator.com/item?id=13125093)).
 
 ---
 
@@ -98,7 +89,7 @@ La idea nació viendo un video de **Midudev** donde presentaba el trabajo de Che
 
 Pretext resuelve el layout y medición de texto sin tocar el DOM, usando matemáticas puras. Es muchísimas veces más rápido que los métodos tradicionales.
 
-Pretext resuelve lo que hay **dentro** de los objetos y cómo fluye el texto. El trabajo con ReForm resolveria dónde van los objetos **en el espacio**.
+Pretext resuelve lo que hay **dentro** de los objetos y cómo fluye el texto. ReForm explora cómo distribuir los objetos **en el espacio**.
 
 ---
 
@@ -108,29 +99,29 @@ Pretext resuelve lo que hay **dentro** de los objetos y cómo fluye el texto. El
 - Cómo se consume el motor (API, componentes, CLI)
 - Integración con frameworks existentes
 
-El motor encuentra la configuración de menor energía física, no necesariamente la más usable para un humano. La intención, la jerarquía visual y la semántica son capas superiores que este "motor" no resuelve (por ahora).
+ReForm explora la distribución espacial, no pretende resolver por sí solo la intención, la jerarquía visual ni la semántica de una interfaz. Una solución geométricamente válida no necesariamente será usable para una persona.
 
-El motor debe ser determinista: mismos inputs, mismo layout. Esto se puede garantizar usando un paso de simulación fijo, independiente de la tasa de refresco del dispositivo.
+Un criterio importante para evaluar los enfoques será su previsibilidad: mismos inputs, mismo resultado. En los modelos de simulación, un paso fijo puede ayudar a que el resultado no dependa de la tasa de refresco, pero habrá que comprobarlo.
 
-**Pregunta de expansión futura:** ¿Puede el motor incorporar semántica como propiedad física? ¿Puede `semantica: "destructivo"` traducirse en una fuerza de repulsión?
+**Pregunta de expansión futura:** ¿Cómo podrían incorporarse la intención y la semántica como señales para un motor de layout? Por ejemplo, ¿debería una acción destructiva influir en la posición de un elemento?
 
 ---
 
-## Las grietas en la hipótesis
+## Preguntas y límites
 
-Esto sería deshonesto si no admitiera los problemas que veo en mi propia idea.
+Esto sería deshonesto si no admitiera los problemas que veo en el planteamiento y en los enfoques que pruebe.
 
-**¿Es realmente diferente a ajustar prioridades?**
-En Cassowary, el desarrollador asigna prioridades numéricas para resolver conflictos. En ReForm, se asignaria masa, rigidez y magnetismo (por ejemplo). La pregunta incómoda es: ¿cuál es la diferencia real? ¿Es más intuitivo pensar en "masa 90" que en "prioridad 750"? No lo sé todavía. Esto es como las matrioskas, una hipótesis dentro de la hipótesis, y el experimento debería responderla.
+**¿Qué aporta cada enfoque frente a ajustar reglas y prioridades?**
+En un modelo físico se podrían asignar masa, rigidez y magnetismo; en un sistema de restricciones, prioridades numéricas. ¿Cuál resulta más fácil de controlar y produce mejores layouts? No lo sé todavía. El experimento debería ayudar a responderlo.
 
-**La física no tiene sentido estético.**
-El estado de menor energía no es necesariamente un layout usable. Dos objetos en equilibrio físico pueden quedar en una posición matemáticamente correcta pero visualmente inútil. El motor resuelve el espacio, no el diseño. Hasta dónde puede llegar sin intervención humana es algo que solo el prototipo puede responder.
+**Una solución válida no siempre es usable.**
+Dos objetos pueden quedar en una posición matemáticamente correcta pero visualmente inútil. El motor resuelve la distribución, no necesariamente el diseño. Hasta dónde puede llegar sin intervención humana es algo que los prototipos deben ayudar a descubrir.
 
-**El jittering.**
-Si dos objetos tienen propiedades similares y compiten por el mismo espacio, podrían nunca llegar a un equilibrio estable, oscilando indefinidamente. Es un problema conocido en motores de física y necesita una solución explícita en el motor.
+**La estabilidad.**
+Algunos enfoques dinámicos podrían oscilar o tardar en asentarse cuando varios elementos compiten por el mismo espacio. Habrá que medir cuándo ocurre y qué estrategias pueden evitarlo.
 
 **El determinismo.**
-Un motor de física en tiempo real puede producir resultados ligeramente distintos dependiendo del dispositivo o la tasa de refresco. Para que ReForm sea útil, el layout debe ser reproducible: mismos inputs, mismo output. La solución propuesta es usar un paso de simulación fijo, pero queda por demostrar que funciona en la práctica.
+Para que los resultados sean comparables y reproducibles, los mismos inputs deberían producir el mismo layout. Si un enfoque depende del tiempo o de una simulación, habrá que comprobar si un paso fijo basta para garantizarlo.
 
 ---
 
@@ -138,33 +129,31 @@ Un motor de física en tiempo real puede producir resultados ligeramente distint
 
 No sé si esto es el camino correcto.
 
-No soy investigador, ni científico, ni experto en motores de física. Solo soy alguien que tuvo una idea y quiere ponerla a prueba. Y soy muy consciente de que esta hipótesis puede estar completamente equivocada.
+No soy investigador, ni científico, ni experto en motores de layout. Solo soy alguien que tuvo una idea y quiere ponerla a prueba. Y soy muy consciente de que el planteamiento puede estar completamente equivocado.
 
-Me pregunto si el problema no es CSS en sí, sino la naturaleza misma del diseño visual que necesita ser rígido, controlable y orquestado para ser útil. Que la intención humana no se puede delegar a un sistema físico. Que el layout siempre va a requerir predicción porque el diseño es, por definición, un acto de control. Más que un defecto del sistema parece ser parte del oficio.
+Me pregunto si el problema no es CSS en sí, sino la naturaleza misma del diseño visual, que necesita ser rígido, controlable y orquestado para ser útil. Si la intención humana no se puede delegar a un sistema. Si el layout siempre va a requerir predicción porque el diseño es, por definición, un acto de control. Más que un defecto del sistema, parece ser parte del oficio.
 
-¿Y si el camino correcto no es un motor nuevo sino extender lo que ya existe? ¿Como quitarle al programador el trabajo de predecir sin cambiar el modelo completo?
+¿Y si el camino correcto no es un motor nuevo sino extender lo que ya existe? ¿Cómo quitarle al programador el trabajo de predecir sin cambiar el modelo completo?
 
 Pero otras veces pienso... ¿y si no fuese así? ¿Y si el layout pudiera ser más fácil? ¿Y si pudiéramos quitarnos de encima parte del trabajo de predecir cómo se comportará cada elemento en cada pantalla?
 
 Tal vez solo estoy divagando mucho.
 
-No tengo las respuestas. Solo tengo la incomodidad de las preguntas y un canvas en blanco.
-
 ---
 
 ## Stack
 
-**Fase 1 — Validación de hipótesis**
+**Fase 1 — Exploración**
 - TypeScript
 - Canvas API
 - Vite
 
-Primero validamos que el modelo funciona. Sin frameworks, sin dependencias innecesarias. El motor es el protagonista.(Y yo, por ahora, solo quiero ver si funciona.)
+Prototipos pequeños para explorar enfoques sin frameworks ni dependencias innecesarias. El comportamiento del layout es el protagonista. (Y yo, por ahora, solo quiero ver qué funciona.)
 
-**Fase 2 — Optimización**
-- Rust → WebAssembly
+**Fase 2 — Optimización (si hace falta)**
+- Evaluar alternativas según los resultados y los cuellos de botella
 
-Cuando la hipótesis esté demostrada, el núcleo migra a Rust para rendimiento real en el navegador.
+Rust y WebAssembly podrían ser opciones si las mediciones justifican optimizar el rendimiento. No son un paso decidido de antemano.
 
 ---
 
@@ -172,6 +161,17 @@ Cuando la hipótesis esté demostrada, el núcleo migra a Rust para rendimiento 
 
 *Las entradas se ordenan de la más reciente a la más antigua. El proceso es el producto (creo que eso es liberador).*
 ---
+
+## 2026-12-09 — Estudihambre
+
+Han pasado unos buenos meses. Estuve ocupado con el proyecto terminal de la universidad, afortunadamente todo salió bien y ahora soy egresado de Ingeniería de Datos. Esa fue la razón de mi ausencia, no tenía cabeza para pensar en el proyecto. Pero ahora he regresado yey.
+
+Estos meses no fueron una pérdida. Cuando tenía tiempo, pensaba en cómo debería funcionar ReForm. Como uso EndeavourOS, descubrí KWin, el gestor de ventanas de KDE. Me pareció increíble la idea de dividir el espacio y asignar lugares. Mientras divagaba sobre eso, volví a pensar en el agua y, finalmente, en los contenedores de agua.
+
+Ahora que reviso el repositorio, me da algo de ñañaras. También me di cuenta de que planteé mal el proyecto, mi intención no es casarme con una sola idea, sino experimentar para descubrir qué funciona y resuelve mejor el problema del layout. Así que modifiqué el README para reflejar ese cambio.
+
+---
+
 ## 2026-07-05 — Dominios sin ser dominios
 
 He estado ocupado con muchas tareas en la universidad, ya que estamos a punto de acabar las clases de verano, por lo que no he podido experimentar mucho. Sin embargo hace ya varios días, intenté llevar el motor a un escenario más ambicioso: 20 tarjetas estilo Pinterest en masonry. No funcionó como esperaba.
