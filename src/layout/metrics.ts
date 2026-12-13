@@ -6,6 +6,16 @@ export function calculateLayoutMetrics(
 	contentHeight: number,
 	padding: number
 ): LayoutMetrics {
+	if (!Number.isFinite(containerWidth) || containerWidth <= 0) {
+		throw new RangeError('el ancho del contenedor debe ser finito y positivo');
+	}
+	if (!Number.isFinite(contentHeight) || contentHeight < 0) {
+		throw new RangeError('contentHeight debe ser finita y no negativa');
+	}
+	if (!Number.isFinite(padding) || padding < 0) {
+		throw new RangeError('padding debe ser finito y no negativo');
+	}
+
 	const usableWidth = Math.max(1, containerWidth - padding * 2);
 	const usableHeight = Math.max(0, contentHeight - padding * 2);
 	const blockArea = blocks.reduce(

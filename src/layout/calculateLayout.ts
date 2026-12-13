@@ -1,6 +1,11 @@
 import { calculateMasonryLayout } from './strategies/masonry';
 import { calculateRowsLayout } from './strategies/rows';
-import type { LayoutElement, LayoutOptions, LayoutResult } from './types';
+import { calculateBentoLayout } from './strategies/bento';
+import { calculateIntrinsicGridLayout } from './strategies/intrinsic-grid';
+import { calculateSwitcherLayout } from './strategies/switcher';
+import { calculateAsymmetricSplitLayout } from './strategies/asymmetric-split';
+import { calculateClusterLayout } from './strategies/cluster';
+import type { LayoutBlock, LayoutElement, LayoutOptions, LayoutResult } from './types';
 
 export function calculateLayout(
 	containerWidth: number,
@@ -23,25 +28,61 @@ export function calculateLayout(
 		return Math.ceil(Math.max(minHeight, preferredHeight));
 	};
 
-	if (options.mode === 'masonry') {
-		return calculateMasonryLayout(
+	const result = options.mode === 'masonry'
+		? calculateMasonryLayout(
 			containerWidth,
 			elements,
 			options,
 			measureHeight
+		)
+		: options.mode === 'bento'
+		? calculateBentoLayout(
+			containerWidth,
+			elements,
+			options,
+			measureHeight
+		)
+		: options.mode === 'intrinsic-grid'
+		? calculateIntrinsicGridLayout(
+			containerWidth,
+			elements,
+			options,
+			measureHeight
+		)
+		: options.mode === 'switcher'
+		? calculateSwitcherLayout(
+			containerWidth,
+			elements,
+			options,
+			measureHeight
+		)
+		: options.mode === 'asymmetric-split'
+		? calculateAsymmetricSplitLayout(
+				containerWidth,
+				elements,
+				options,
+				measureHeight
+			)
+		: options.mode === 'cluster'
+		? calculateClusterLayout(
+				containerWidth,
+				elements,
+				options,
+				measureHeight
+			)
+		: calculateRowsLayout(
+			containerWidth,
+			elements,
+			{
+				mode: options.mode,
+				gap: options.gap,
+				padding: options.padding
+			},
+			measureHeight
 		);
-	}
 
-	return calculateRowsLayout(
-		containerWidth,
-		elements,
-		{
-			mode: options.mode,
-			gap: options.gap,
-			padding: options.padding
-		},
-		measureHeight
-	);
+	validateLayoutResult(containerWidth, elements, options, result);
+	return result;
 }
 
 function validateInput(
@@ -58,16 +99,20 @@ function validateInput(
 	if (!Number.isFinite(padding) || padding < 0) {
 		throw new RangeError('padding debe ser un número finito no negativo');
 	}
-	if (mode !== 'masonry' && mode !== 'rows-intrinsic' && mode !== 'rows-stretch') {
+	if (mode !== 'masonry' &&
+		mode !== 'flex-wrap' &&
+		mode !== 'justified-row' &&
+		mode !== 'bento' &&
+		mode !== 'intrinsic-grid' &&
+		mode !== 'switcher' &&
+		mode !== 'asymmetric-split' &&
+		mode !== 'cluster') {
 		throw new RangeError(`estrategia de layout desconocida: ${mode}`);
 	}
 
 	for (const element of elements) {
 		if (!Number.isFinite(element.minWidth) || element.minWidth <= 0) {
 			throw new RangeError(`minWidth inválido para el elemento ${element.id}`);
-		}
-		if (!Number.isFinite(element.weight) || element.weight <= 0) {
-			throw new RangeError(`weight inválido para el elemento ${element.id}`);
 		}
 		if (element.minHeight !== undefined &&
 			(!Number.isFinite(element.minHeight) || element.minHeight < 0)) {
@@ -85,5 +130,74 @@ function validateInput(
 		) {
 			throw new RangeError(`areaMin inválido o faltante para el elemento ${element.id}`);
 		}
+	}
+}
+
+export function validateLayoutResult(
+	containerWidth: number,
+	elements: LayoutElement[],
+	{ gap, padding, mode }: LayoutOptions,
+	result: LayoutResult
+): void {
+	if (!Number.isFinite(result.contentHeight) || result.contentHeight < padding * 2) {
+		throw new RangeError('contentHeight inválida');
+	}
+	if (result.blocks.length !== elements.length) {
+		throw new RangeError('el layout debe contener exactamente un bloque por elemento');
+	}
+
+	const blockById = new Map<number, LayoutBlock>();
+	const usableRight = containerWidth - padding;
+
+	for (const block of result.blocks) {
+		if (blockById.has(block.id)) {
+			throw new RangeError(`el elemento ${block.id} aparece más de una vez`);
+		}
+		blockById.set(block.id, block);
+
+		if (!Number.isFinite(block.x) || !Number.isFinite(block.y) ||
+			!Number.isFinite(block.width) || !Number.isFinite(block.height) ||
+			!Number.isFinite(block.measuredHeight)) {
+			throw new RangeError(`geometría inválida para el elemento ${block.id}`);
+		}
+		if (block.x < padding - 0.0001 || block.y < padding - 0.0001 ||
+			block.width <= 0 || block.height < 0 || block.measuredHeight < 0) {
+			throw new RangeError(`bloque fuera de las reglas básicas: ${block.id}`);
+		}
+		if (block.x + block.width > usableRight + 0.0001) {
+			throw new RangeError(`bloque excede el ancho del contenedor: ${block.id}`);
+		}
+		if (block.y + block.height > result.contentHeight + 0.0001) {
+			throw new RangeError(`bloque excede contentHeight: ${block.id}`);
+		}
+		if (block.height + 0.0001 < block.measuredHeight) {
+			throw new RangeError(`el bloque ${block.id} es más bajo que su altura medida`);
+		}
+		if (block.width + 0.0001 < block.element.minWidth &&
+			containerWidth - padding * 2 >= block.element.minWidth) {
+			throw new RangeError(`el bloque ${block.id} viola su minWidth`);
+		}
+	}
+
+	for (const element of elements) {
+		if (!blockById.has(element.id)) {
+			throw new RangeError(`falta el bloque del elemento ${element.id}`);
+		}
+	}
+
+	for (let i = 0; i < result.blocks.length; i++) {
+		const a = result.blocks[i];
+		for (let j = i + 1; j < result.blocks.length; j++) {
+			const b = result.blocks[j];
+			const overlapX = a.x < b.x + b.width && b.x < a.x + a.width;
+			const overlapY = a.y < b.y + b.height && b.y < a.y + a.height;
+			if (overlapX && overlapY) {
+				throw new RangeError(`los bloques ${a.id} y ${b.id} se solapan`);
+			}
+		}
+	}
+
+	if (gap < 0 || mode === undefined) {
+		throw new RangeError('opciones de layout inválidas');
 	}
 }

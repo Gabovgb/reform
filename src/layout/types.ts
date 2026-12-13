@@ -1,10 +1,17 @@
-export type LayoutMode = 'masonry' | 'rows-intrinsic' | 'rows-stretch';
+export type LayoutMode =
+	| 'masonry'
+	| 'flex-wrap'
+	| 'justified-row'
+	| 'bento'
+	| 'intrinsic-grid'
+	| 'switcher'
+	| 'asymmetric-split'
+	| 'cluster';
 
 interface LayoutElementBase {
 	id: number;
 	name: string;
 	minWidth: number;
-	weight: number;
 	color: string;
 	isList?: boolean;
 	minHeight?: number;
@@ -44,5 +51,12 @@ export interface LayoutMetrics {
 }
 
 export function isLayoutMode(value: string): value is LayoutMode {
-	return value === 'masonry' || value === 'rows-intrinsic' || value === 'rows-stretch';
+	return value === 'masonry' ||
+		value === 'flex-wrap' ||
+		value === 'justified-row' ||
+		value === 'bento' ||
+		value === 'intrinsic-grid' ||
+		value === 'switcher' ||
+		value === 'asymmetric-split' ||
+		value === 'cluster';
 }

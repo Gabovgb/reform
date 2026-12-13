@@ -1,35 +1,35 @@
 import type { LayoutElement, LayoutMode, LayoutResult } from '../types';
 
 interface RowsOptions {
-	mode: Extract<LayoutMode, 'rows-intrinsic' | 'rows-stretch'>;
+	mode: Extract<LayoutMode, 'flex-wrap' | 'justified-row'>;
 	gap: number;
 	padding: number;
 }
 
 type MeasureHeight = (element: LayoutElement, width: number) => number;
 
-function distributeIntegers(total: number, weights: number[]): number[] {
-	if (total <= 0 || weights.length === 0) {
-		return weights.map(() => 0);
+function distributeIntegers(total: number, shares: number[]): number[] {
+	if (total <= 0 || shares.length === 0) {
+		return shares.map(() => 0);
 	}
 
-	const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
-	if (!Number.isFinite(totalWeight) || totalWeight <= 0) {
-		throw new RangeError('la suma de pesos de la fila debe ser finita y positiva');
+	const totalShares = shares.reduce((sum, share) => sum + share, 0);
+	if (!Number.isFinite(totalShares) || totalShares <= 0) {
+		throw new RangeError('la suma de repartos de la fila debe ser finita y positiva');
 	}
 
-	const exactShares = weights.map((weight) => (weight / totalWeight) * total);
-	const shares = exactShares.map(Math.floor);
-	const remainder = total - shares.reduce((sum, share) => sum + share, 0);
+	const exactShares = shares.map((share) => (share / totalShares) * total);
+	const integers = exactShares.map(Math.floor);
+	const remainder = total - integers.reduce((sum, integer) => sum + integer, 0);
 	const remainderOrder = exactShares
-		.map((share, index) => ({ index, fraction: share - shares[index] }))
+		.map((share, index) => ({ index, fraction: share - integers[index] }))
 		.sort((a, b) => (b.fraction - a.fraction) || (a.index - b.index));
 
 	for (let index = 0; index < remainder; index++) {
-		shares[remainderOrder[index].index] += 1;
+		integers[remainderOrder[index].index] += 1;
 	}
 
-	return shares;
+	return integers;
 }
 
 export function calculateRowsLayout(
@@ -69,7 +69,10 @@ export function calculateRowsLayout(
 		const minWidths = row.map((element) => Math.min(element.minWidth, distributableWidth));
 		const minWidthTotal = minWidths.reduce((sum, width) => sum + width, 0);
 		const extraWidth = Math.max(0, distributableWidth - minWidthTotal);
-		const extraWidths = distributeIntegers(extraWidth, row.map((element) => element.weight));
+		const extraWidths = distributeIntegers(
+			extraWidth,
+			row.map(() => 1)
+		);
 		let cursorX = padding;
 
 		const measuredElements = row.map((element, index) => {
@@ -85,7 +88,7 @@ export function calculateRowsLayout(
 				x: cursorX,
 				y: cursorY,
 				width,
-				height: mode === 'rows-stretch' ? rowHeight : measuredHeight,
+				height: mode === 'justified-row' ? rowHeight : measuredHeight,
 				measuredHeight
 			});
 			cursorX += width + gap;
