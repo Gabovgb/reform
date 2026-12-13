@@ -15,7 +15,16 @@ import { LayoutCanvasRenderer } from '../renderer/LayoutCanvasRenderer';
 
 const CANVAS_PADDING = 12;
 const ANIMATION_RATE = 15;
-const LAYOUT_MODES: LayoutMode[] = ['masonry', 'rows-intrinsic', 'rows-stretch'];
+const LAYOUT_MODES: LayoutMode[] = [
+	'masonry',
+	'flex-wrap',
+	'justified-row',
+	'bento',
+	'intrinsic-grid',
+	'switcher',
+	'asymmetric-split',
+	'cluster'
+];
 
 type ResizeDirection = 'right' | 'bottom' | 'corner';
 
@@ -62,6 +71,12 @@ export function mountLayoutLab(): void {
 	let maxScrollY = 0;
 	let selectedMode = readLayoutMode(strategySelector.value);
 	let dragging: ResizeDirection | null = null;
+	let dragStartPointerX = 0;
+	let dragStartPointerY = 0;
+	let dragStartWidth = 0;
+	let dragStartHeight = 0;
+	let dragScaleX = 1;
+	let dragScaleY = 1;
 	let nextElementId = 5;
 	let elements: LayoutElement[] = createDemoElements();
 	let layoutRevision = 0;
@@ -223,17 +238,25 @@ export function mountLayoutLab(): void {
 	});
 
 	window.addEventListener('pointermove', (event) => {
-		const { x, y } = canvasCoordinates(event);
 		if (dragging) {
+			const deltaX = (event.clientX - dragStartPointerX) * dragScaleX;
+			const deltaY = (event.clientY - dragStartPointerY) * dragScaleY;
 			if (dragging === 'right' || dragging === 'corner') {
-				containerWidth = Math.min(1200, Math.max(260, Math.round(x)));
+				containerWidth = Math.min(
+					1200,
+					Math.max(260, Math.round(dragStartWidth + deltaX * 2))
+				);
 			}
 			if (dragging === 'bottom' || dragging === 'corner') {
-				containerHeight = Math.min(800, Math.max(220, Math.round(y)));
+				containerHeight = Math.min(
+					800,
+					Math.max(220, Math.round(dragStartHeight + deltaY))
+				);
 			}
 			return;
 		}
 
+		const { x, y } = canvasCoordinates(event);
 		const insideX = x >= 0 && x <= containerWidth;
 		const insideY = y >= 0 && y <= containerHeight;
 		const nearRight = insideY && x >= containerWidth - 16 && x <= containerWidth + 4;
@@ -255,6 +278,13 @@ export function mountLayoutLab(): void {
 		else if (nearBottom) dragging = 'bottom';
 
 		if (dragging) {
+			const bounds = canvas.getBoundingClientRect();
+			dragStartPointerX = event.clientX;
+			dragStartPointerY = event.clientY;
+			dragStartWidth = containerWidth;
+			dragStartHeight = containerHeight;
+			dragScaleX = containerWidth / bounds.width;
+			dragScaleY = containerHeight / bounds.height;
 			canvas.setPointerCapture(event.pointerId);
 			event.preventDefault();
 		}
