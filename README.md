@@ -190,6 +190,24 @@ Ahora que reviso el repositorio, me da algo de ñañaras. También me di cuenta 
 
 ---
 
+## 2026-12-13 — ¿Traductor de intenciones?
+
+Originalmente planeé 3 estrategias, pero mientras divagaba y desarrollaba me fui dando cuenta de que tal vez este proyecto no está llevando el rumbo que esperaba. Me volví a preguntar: *¿el diseño es una intención humana por naturaleza?*
+
+Siguiendo este hilo de pensamiento y con mis 3 estrategias base, decidí investigar acerca de otras técnicas utilizadas comúnmente. Así fue como terminé con 8 estrategias bajo un mismo contrato determinista (y 57 pruebas unitarias validando que ninguna rompa las reglas):
+
+- **Masonry**
+- **Flex Wrap**
+- **Justified Row**
+- **Bento**
+- **Intrinsic Grid**
+- **Switcher**
+- **Asymmetric Split**
+- **Cluster**
+
+Como conclusión por hoy, ReForm empieza a parecer una especie de biblioteca de motores de layout que permite combinar intenciones de diseño en una misma pantalla. Todavía no existe esa funcionalidad, y anticiparla ahora sería apresurado: falta probar cómo reaccionan las estrategias con objetos distintos.
+
+---
 ## 2026-07-05 — Dominios sin ser dominios
 
 He estado ocupado con muchas tareas en la universidad, ya que estamos a punto de acabar las clases de verano, por lo que no he podido experimentar mucho. Sin embargo hace ya varios días, intenté llevar el motor a un escenario más ambicioso: 20 tarjetas estilo Pinterest en masonry. No funcionó como esperaba.
