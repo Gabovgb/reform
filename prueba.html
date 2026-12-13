@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+	<meta charset="UTF-8" />
+	<title>ReForm — Experimento de layout adaptativo</title>
+	<style>
+		* {
+			box-sizing: border-box;
+			margin: 0;
+			padding: 0;
+			font-family: system-ui, -apple-system, sans-serif;
+		}
+
+		body {
+			background: #0f172a;
+			color: #e2e8f0;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			min-height: 100vh;
+			padding: 20px;
+			gap: 14px;
+		}
+
+		header {
+			width: 100%;
+			max-width: 1100px;
+			display: flex;
+			flex-wrap: wrap;
+			justify-content: space-between;
+			align-items: center;
+			gap: 10px;
+			background: #1e293b;
+			padding: 12px 18px;
+			border-radius: 10px;
+			border: 1px solid #334155;
+		}
+
+		h1 {
+			font-size: 1rem;
+			font-weight: 600;
+			color: #38bdf8;
+		}
+
+		.controles {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 8px;
+			align-items: center;
+		}
+
+		button,
+		select {
+			background: #334155;
+			color: #f8fafc;
+			border: 1px solid #475569;
+			padding: 6px 12px;
+			border-radius: 6px;
+			cursor: pointer;
+			font-size: 0.85rem;
+			transition: background 0.15s;
+		}
+
+		button:hover,
+		select:hover {
+			background: #0284c7;
+			border-color: #38bdf8;
+		}
+
+		select {
+			padding-right: 28px;
+		}
+
+		.control-gap {
+			display: flex;
+			align-items: center;
+			gap: 6px;
+			color: #94a3b8;
+			font-size: 0.8rem;
+		}
+
+		.control-gap input {
+			width: 110px;
+			accent-color: #38bdf8;
+			cursor: pointer;
+		}
+
+		.control-gap output {
+			min-width: 34px;
+			color: #f8fafc;
+			font-variant-numeric: tabular-nums;
+		}
+
+		.info {
+			font-size: 0.8rem;
+			color: #94a3b8;
+		}
+
+		.comparativa {
+			width: 100%;
+			max-width: 1100px;
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+			background: #1e293b;
+			padding: 12px 16px;
+			border-radius: 10px;
+			border: 1px solid #334155;
+		}
+
+		.comparativa-header {
+			display: flex;
+			flex-wrap: wrap;
+			justify-content: space-between;
+			align-items: baseline;
+			gap: 6px 16px;
+		}
+
+		.comparativa-header h2 {
+			font-size: 0.9rem;
+			color: #38bdf8;
+		}
+
+		.comparativa-header p {
+			font-size: 0.75rem;
+			color: #94a3b8;
+		}
+
+		.metricas-grid {
+			display: grid;
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			gap: 8px;
+		}
+
+		.metrica-estrategia {
+			display: grid;
+			gap: 6px;
+			background: #0f172a;
+			border: 1px solid #334155;
+			border-radius: 7px;
+			padding: 9px 11px;
+		}
+
+		.metrica-estrategia.seleccionada {
+			border-color: #38bdf8;
+		}
+
+		.metrica-estrategia h3 {
+			font-size: 0.85rem;
+			font-weight: 600;
+		}
+
+		.metrica-linea {
+			display: flex;
+			justify-content: space-between;
+			gap: 8px;
+			font-size: 0.78rem;
+			color: #cbd5e1;
+		}
+
+		.metrica-linea strong {
+			color: #f8fafc;
+			font-variant-numeric: tabular-nums;
+			white-space: nowrap;
+		}
+
+		#stage-wrapper {
+			position: relative;
+			display: flex;
+			justify-content: center;
+			align-items: flex-start;
+			width: 100%;
+		}
+
+		canvas {
+			background: #020617;
+			border: 2px solid #38bdf8;
+			border-radius: 8px;
+			box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+			cursor: default;
+			user-select: none;
+		}
+
+		@media (max-width: 720px) {
+			.metricas-grid {
+				grid-template-columns: 1fr;
+			}
+		}
+	</style>
+</head>
+
+<body>
+
+	<header>
+		<div>
+			<h1>Experimentos de layout adaptativo</h1>
+			<p class="info">Elige una estrategia. Si el contenido supera la altura visible, usa scroll.</p>
+		</div>
+		<div class="controles">
+			<label class="info" for="layout-mode">Estrategia</label>
+			<select id="layout-mode">
+				<option value="masonry" selected>Masonry</option>
+				<option value="flex-wrap">Flex Wrap</option>
+				<option value="justified-row">Justified Row</option>
+			</select>
+			<div class="control-gap">
+				<label for="gap-control">Gap</label>
+				<input id="gap-control" type="range" min="0" max="32" step="1" value="3">
+				<output id="gap-value" for="gap-control">3 px</output>
+			</div>
+			<button id="btn-desktop">Escritorio (1000x560)</button>
+			<button id="btn-tablet">Tablet (620x520)</button>
+			<button id="btn-mobile">Movil (360x520)</button>
+			<button id="btn-add">+ Añadir elemento</button>
+			<button id="btn-remove">- Quitar último</button>
+		</div>
+	</header>
+
+	<section class="comparativa" aria-label="Comparativa de estrategias de layout">
+		<div class="comparativa-header">
+			<h2>Comparativa de estrategias</h2>
+			<p>Ocupación incluye los espacios de separación (gap).</p>
+			<p id="layout-status" class="info">Calculando layout...</p>
+		</div>
+		<div class="metricas-grid">
+			<article class="metrica-estrategia" data-layout-metrics="masonry">
+				<h3>Masonry</h3>
+				<p class="metrica-linea"><span>Altura total</span><strong data-metric="contentHeight">—</strong></p>
+				<p class="metrica-linea"><span>Ocupación</span><strong data-metric="fillRatio">—</strong></p>
+				<p class="metrica-linea"><span>Exceso por estirar</span><strong data-metric="stretchOverhead">—</strong></p>
+				<p class="metrica-linea"><span>Δ media de centros</span><strong data-metric="displacement">—</strong></p>
+			</article>
+			<article class="metrica-estrategia" data-layout-metrics="flex-wrap">
+				<h3>Flex Wrap</h3>
+				<p class="metrica-linea"><span>Altura total</span><strong data-metric="contentHeight">—</strong></p>
+				<p class="metrica-linea"><span>Ocupación</span><strong data-metric="fillRatio">—</strong></p>
+				<p class="metrica-linea"><span>Exceso por estirar</span><strong data-metric="stretchOverhead">—</strong></p>
+				<p class="metrica-linea"><span>Δ media de centros</span><strong data-metric="displacement">—</strong></p>
+			</article>
+			<article class="metrica-estrategia" data-layout-metrics="justified-row">
+				<h3>Justified Row</h3>
+				<p class="metrica-linea"><span>Altura total</span><strong data-metric="contentHeight">—</strong></p>
+				<p class="metrica-linea"><span>Ocupación</span><strong data-metric="fillRatio">—</strong></p>
+				<p class="metrica-linea"><span>Exceso por estirar</span><strong data-metric="stretchOverhead">—</strong></p>
+				<p class="metrica-linea"><span>Δ media de centros</span><strong data-metric="displacement">—</strong></p>
+			</article>
+		</div>
+	</section>
+
+	<div id="stage-wrapper">
+		<canvas id="lienzo"></canvas>
+	</div>
+
+	<script>
+		window.addEventListener('DOMContentLoaded', () => {
+			const canvas = document.getElementById('lienzo');
+			const ctx = canvas.getContext('2d');
+
+			// === PARÁMETROS DEL EXPERIMENTO ===
+			const PADDING_LIENZO = 12;
+			const ANIMATION_RATE = 15;
+
+			let lienzoW = 1000;
+			let lienzoH = 560;
+			let gap = 3;
+			let scrollY = 0;
+			let maxScrollY = 0;
+			let arrastrandoBorde = null;
+			let dragStartX = 0;
+			let dragStartY = 0;
+			let dragStartW = 0;
+			let dragStartH = 0;
+			let contadorId = 5;
+
+			// === ELEMENTOS DEL LAYOUT ===
+			let elementos = [
+				{ id: 1, nombre: 'KPI Ventas', minW: 210, areaMin: 26000, peso: 1, color: '#0ea5e9', esLista: false },
+				{ id: 2, nombre: 'KPI Usuarios', minW: 210, areaMin: 26000, peso: 1, color: '#6366f1', esLista: false },
+				{ id: 3, nombre: 'KPI Conversion', minW: 210, areaMin: 26000, peso: 1, color: '#8b5cf6', esLista: false },
+				{
+					id: 4,
+					nombre: 'Grafica Flujo',
+					minW: 340,
+					minHeight: 180,
+					measureHeight: (width) => Math.round(width / 1.8),
+					peso: 2,
+					color: '#10b981',
+					esLista: false
+				},
+				{ id: 5, nombre: 'Tabla Registros', minW: 280, areaMin: 75000, peso: 1, color: '#f59e0b', esLista: true }
+			];
+			const selectorEstrategia = document.getElementById('layout-mode');
+			const estadoLayout = document.getElementById('layout-status');
+			const controlGap = document.getElementById('gap-control');
+			const valorGap = document.getElementById('gap-value');
+			let modoLayout = selectorEstrategia.value;
+
+			const estadoVisual = new Map();
+			const modosLayout = ['masonry', 'flex-wrap', 'justified-row'];
+			let firmaLayouts = null;
+			let revisionLayouts = 0;
+			let layoutsComparativos = new Map();
+			let metricasComparativas = new Map();
+			let ultimoEstadoLayout = '';
+
+			// Llamar al cambiar la geometría o el estado capturado por measureHeight.
+			function invalidarCacheLayouts() {
+				revisionLayouts++;
+			}
+
+			function actualizarMetricasUI() {
+				for (const mode of modosLayout) {
+					const card = document.querySelector(`[data-layout-metrics="${mode}"]`);
+					const metricas = metricasComparativas.get(mode);
+					card.classList.toggle('seleccionada', mode === modoLayout);
+					card.querySelector('[data-metric="contentHeight"]').textContent =
+						`${Math.round(metricas.contentHeight)} px`;
+					card.querySelector('[data-metric="fillRatio"]').textContent =
+						`${Math.round(metricas.fillRatio * 100)}%`;
+					card.querySelector('[data-metric="stretchOverhead"]').textContent =
+						`${Math.round(metricas.stretchOverhead * 100)}%`;
+					card.querySelector('[data-metric="displacement"]').textContent =
+						metricas.desplazamientoMedio === null
+							? '—'
+							: `${Math.round(metricas.desplazamientoMedio)} px`;
+				}
+			}
+
+			function asegurarEstadoVisual(id, target) {
+				if (!estadoVisual.has(id)) {
+					estadoVisual.set(id, { ...target });
+				}
+				return estadoVisual.get(id);
+			}
+
+			// Calcula los destinos sin leer ni modificar estado visual o del DOM.
+			function calcularLayout(anchoContenedor, elementos, { gap, padding, mode }) {
+				const anchoUtil = Math.max(1, anchoContenedor - padding * 2);
+				const resultados = [];
+
+				if (!Number.isFinite(gap) || gap < 0) {
+					throw new RangeError('gap debe ser un número finito no negativo');
+				}
+				if (!['masonry', 'flex-wrap', 'justified-row'].includes(mode)) {
+					throw new RangeError(`estrategia de layout desconocida: ${mode}`);
+				}
+
+				for (const env of elementos) {
+					if (!Number.isFinite(env.minW) || env.minW <= 0) {
+						throw new RangeError(`minW inválido para el elemento ${env.id}`);
+					}
+					if (mode !== 'masonry' && (!Number.isFinite(env.peso) || env.peso <= 0)) {
+						throw new RangeError(`peso inválido para el elemento ${env.id}`);
+					}
+					if (env.minHeight !== undefined &&
+						(!Number.isFinite(env.minHeight) || env.minHeight < 0)) {
+						throw new RangeError(`minHeight inválido para el elemento ${env.id}`);
+					}
+					if (env.measureHeight !== undefined) {
+						if (typeof env.measureHeight !== 'function') {
+							throw new TypeError(`measureHeight debe ser una función para el elemento ${env.id}`);
+						}
+					} else if (!Number.isFinite(env.areaMin) || env.areaMin <= 0) {
+						throw new RangeError(`areaMin inválido o faltante para el elemento ${env.id}`);
+					}
+				}
+
+				function medirAltura(env, width) {
+					const preferredHeight = typeof env.measureHeight === 'function'
+						? env.measureHeight(width)
+						: env.areaMin / width;
+					const minHeight = env.minHeight ?? 0;
+
+					if (!Number.isFinite(preferredHeight) || preferredHeight < 0 ||
+						!Number.isFinite(minHeight) || minHeight < 0) {
+						throw new RangeError(`altura medida inválida para el elemento ${env.id}`);
+					}
+
+					return Math.ceil(Math.max(minHeight, preferredHeight));
+				}
+
+				function repartirEnteros(total, pesos) {
+					if (total <= 0 || pesos.length === 0) return pesos.map(() => 0);
+
+					const sumaPesos = pesos.reduce((sum, peso) => sum + peso, 0);
+					if (!Number.isFinite(sumaPesos) || sumaPesos <= 0) {
+						throw new RangeError('la suma de pesos de la fila debe ser finita y positiva');
+					}
+
+					const exactos = pesos.map((peso) => (peso / sumaPesos) * total);
+					const enteros = exactos.map(Math.floor);
+					const sobrante = total - enteros.reduce((sum, valor) => sum + valor, 0);
+					const orden = exactos
+						.map((valor, idx) => ({ idx, residuo: valor - enteros[idx] }))
+						.sort((a, b) => (b.residuo - a.residuo) || (a.idx - b.idx));
+
+					for (let i = 0; i < sobrante; i++) {
+						enteros[orden[i].idx] += 1;
+					}
+					return enteros;
+				}
+
+				if (mode === 'masonry') {
+					if (elementos.length === 0) {
+						return { bloques: resultados, contentHeight: padding * 2 };
+					}
+
+					const minColumnWidth = Math.min(...elementos.map((env) => env.minW));
+					const numColumns = Math.max(1, Math.floor((anchoUtil + gap) / (minColumnWidth + gap)));
+					const columnWidth = (anchoUtil - gap * (numColumns - 1)) / numColumns;
+					const columnBottoms = Array(numColumns).fill(padding);
+
+					for (const env of elementos) {
+						const span = Math.min(
+							numColumns,
+							Math.max(1, Math.ceil((env.minW + gap) / (columnWidth + gap)))
+						);
+						const width = span * columnWidth + gap * (span - 1);
+						let startColumn = 0;
+						let y = Infinity;
+
+						for (let start = 0; start <= numColumns - span; start++) {
+							const candidateY = Math.max(...columnBottoms.slice(start, start + span));
+							if (candidateY < y) {
+								y = candidateY;
+								startColumn = start;
+							}
+						}
+
+						const height = medirAltura(env, width);
+						resultados.push({
+							id: env.id,
+							env,
+							x: padding + startColumn * (columnWidth + gap),
+							y,
+							w: width,
+							h: height,
+							hMedida: height
+						});
+
+						const nextBottom = y + height + gap;
+						for (let column = startColumn; column < startColumn + span; column++) {
+							columnBottoms[column] = nextBottom;
+						}
+					}
+
+					const contentBottom = Math.max(...columnBottoms);
+					return {
+						bloques: resultados,
+						contentHeight: contentBottom - gap + padding
+					};
+				}
+
+				const filas = [];
+				let filaActual = [];
+				let sumaMinW = 0;
+
+				for (const env of elementos) {
+					const gapNecesario = filaActual.length > 0 ? gap : 0;
+					if (filaActual.length > 0 && (sumaMinW + gapNecesario + env.minW > anchoUtil)) {
+						filas.push(filaActual);
+						filaActual = [env];
+						sumaMinW = env.minW;
+					} else {
+						filaActual.push(env);
+						sumaMinW += gapNecesario + env.minW;
+					}
+				}
+				if (filaActual.length > 0) filas.push(filaActual);
+
+				let cursorY = padding;
+
+				for (const fila of filas) {
+					const totalGapsFila = gap * (fila.length - 1);
+					const anchoRepartible = anchoUtil - totalGapsFila;
+					// Un elemento aislado puede ceder por debajo de minW si no cabe en el contenedor.
+					const minWidths = fila.map((env) => Math.min(env.minW, anchoRepartible));
+					const minWidthTotal = minWidths.reduce((sum, width) => sum + width, 0);
+					const anchoExtra = Math.max(0, anchoRepartible - minWidthTotal);
+					const extras = repartirEnteros(anchoExtra, fila.map((env) => env.peso));
+					let cursorX = padding;
+					const elementosMedidos = fila.map((env, idx) => {
+						const width = minWidths[idx] + extras[idx];
+						return { env, width, hMedida: medirAltura(env, width) };
+					});
+					const alturaFila = Math.max(...elementosMedidos.map(({ hMedida }) => hMedida));
+
+					elementosMedidos.forEach(({ env, width, hMedida }) => {
+						resultados.push({
+							id: env.id,
+							env,
+							x: cursorX,
+							y: cursorY,
+							w: width,
+							hMedida
+						});
+						cursorX += width + gap;
+					});
+
+					cursorY += alturaFila + gap;
+				}
+
+				const alturaTotal = filas.length === 0
+					? padding * 2
+					: cursorY - gap + padding;
+				return { bloques: resultados, contentHeight: alturaTotal };
+			}
+
+			function calcularMetricas(anchoContenedor, bloques, contentHeight, { padding }) {
+				const anchoUtil = Math.max(1, anchoContenedor - padding * 2);
+				const altoUtil = Math.max(0, contentHeight - padding * 2);
+				const areaBloques = bloques.reduce((sum, bloque) => sum + bloque.w * bloque.h, 0);
+				const alturaMedidaTotal = bloques.reduce((sum, bloque) => sum + bloque.hMedida, 0);
+				const excesoAltura = bloques.reduce((sum, bloque) => sum + (bloque.h - bloque.hMedida), 0);
+				const espacioDisponible = anchoUtil * altoUtil;
+
+				return {
+					contentHeight,
+					fillRatio: espacioDisponible > 0 ? areaBloques / espacioDisponible : 0,
+					stretchOverhead: alturaMedidaTotal > 0
+						? Math.max(0, excesoAltura / alturaMedidaTotal)
+						: 0
+				};
+			}
+
+			function calcularDesplazamientoMedio(bloquesAnteriores, bloquesActuales) {
+				const posicionesAnteriores = new Map(
+					bloquesAnteriores.map((bloque) => [bloque.id, bloque])
+				);
+				let distanciaTotal = 0;
+				let coincidencias = 0;
+
+				for (const actual of bloquesActuales) {
+					const anterior = posicionesAnteriores.get(actual.id);
+					if (!anterior) continue;
+
+					const deltaX = (actual.x + actual.w / 2) - (anterior.x + anterior.w / 2);
+					const deltaY = (actual.y + actual.h / 2) - (anterior.y + anterior.h / 2);
+					distanciaTotal += Math.hypot(deltaX, deltaY);
+					coincidencias++;
+				}
+
+				return coincidencias > 0 ? distanciaTotal / coincidencias : null;
+			}
+
+			function obtenerComparativaLayouts() {
+				const firma = `${lienzoW}:${gap}:${revisionLayouts}`;
+				if (firma === firmaLayouts) return;
+
+				const layoutsNuevos = new Map();
+				const metricasNuevas = new Map();
+				for (const mode of modosLayout) {
+					const layout = calcularLayout(lienzoW, elementos, {
+						gap,
+						padding: PADDING_LIENZO,
+						mode
+					});
+					const metricas = calcularMetricas(
+						lienzoW,
+						layout.bloques,
+						layout.contentHeight,
+						{ gap, padding: PADDING_LIENZO }
+					);
+					const layoutAnterior = layoutsComparativos.get(mode);
+					metricas.desplazamientoMedio = layoutAnterior
+						? calcularDesplazamientoMedio(layoutAnterior.bloques, layout.bloques)
+						: null;
+					layoutsNuevos.set(mode, layout);
+					metricasNuevas.set(mode, metricas);
+				}
+
+				firmaLayouts = firma;
+				layoutsComparativos = layoutsNuevos;
+				metricasComparativas = metricasNuevas;
+				actualizarMetricasUI();
+			}
+
+			// === 2. PRESENTACIÓN Y ANIMACIÓN ===
+			let ultimoFrame = null;
+			function actualizar(timestamp) {
+				if (canvas.width !== lienzoW) canvas.width = lienzoW;
+				if (canvas.height !== lienzoH) canvas.height = lienzoH;
+
+				obtenerComparativaLayouts();
+				const { bloques, contentHeight } = layoutsComparativos.get(modoLayout);
+
+				maxScrollY = Math.max(0, contentHeight - lienzoH);
+				scrollY = Math.min(Math.max(0, scrollY), maxScrollY);
+				const estadoActual = `${lienzoW}x${lienzoH} | ${
+					maxScrollY > 0
+						? `scroll ${Math.round(scrollY)}/${Math.round(maxScrollY)}`
+						: 'sin scroll'
+				}`;
+				if (estadoActual !== ultimoEstadoLayout) {
+					estadoLayout.textContent = estadoActual;
+					ultimoEstadoLayout = estadoActual;
+				}
+
+				const deltaTime = ultimoFrame === null
+					? 0
+					: Math.min((timestamp - ultimoFrame) / 1000, 0.1);
+				ultimoFrame = timestamp;
+				const blend = 1 - Math.exp(-ANIMATION_RATE * deltaTime);
+
+				ctx.clearRect(0, 0, lienzoW, lienzoH);
+
+				ctx.save();
+				ctx.translate(0, -scrollY);
+
+				for (const b of bloques) {
+					const vis = asegurarEstadoVisual(b.id, b);
+
+					vis.x += (b.x - vis.x) * blend;
+					vis.y += (b.y - vis.y) * blend;
+					vis.w += (b.w - vis.w) * blend;
+					vis.h += (b.h - vis.h) * blend;
+
+					if (Math.abs(b.x - vis.x) < 0.2) vis.x = b.x;
+					if (Math.abs(b.y - vis.y) < 0.2) vis.y = b.y;
+					if (Math.abs(b.w - vis.w) < 0.2) vis.w = b.w;
+					if (Math.abs(b.h - vis.h) < 0.2) vis.h = b.h;
+
+					ctx.fillStyle = b.env.color + '26';
+					ctx.strokeStyle = b.env.color;
+					ctx.lineWidth = 1.5;
+
+					roundRect(ctx, vis.x, vis.y, vis.w, vis.h, 6);
+					ctx.fill();
+					ctx.stroke();
+
+					ctx.fillStyle = '#f8fafc';
+					ctx.font = 'bold 13px system-ui';
+					ctx.fillText(b.env.nombre, vis.x + 12, vis.y + 24);
+
+					ctx.fillStyle = '#94a3b8';
+					ctx.font = '11px monospace';
+					const areaReal = Math.round(vis.w * vis.h);
+					ctx.fillText(`${Math.round(vis.w)}x${Math.round(vis.h)}px | Área: ${areaReal}`, vis.x + 12, vis.y + 42);
+					ctx.fillText(`minW: ${b.env.minW}px | gap: ${gap}px`, vis.x + 12, vis.y + 58);
+
+					if (b.env.esLista && vis.h > 85) {
+						ctx.fillStyle = b.env.color + '33';
+						for (let ry = vis.y + 70; ry < vis.y + vis.h - 14; ry += 18) {
+							ctx.fillRect(vis.x + 12, ry, vis.w - 24, 12);
+						}
+					}
+				}
+
+				ctx.restore();
+
+				if (maxScrollY > 0) {
+					const barraH = Math.max(30, (lienzoH / contentHeight) * lienzoH);
+					const barraY = (scrollY / maxScrollY) * (lienzoH - barraH);
+					ctx.fillStyle = 'rgba(56, 189, 248, 0.7)';
+					roundRect(ctx, lienzoW - 8, barraY + 2, 5, barraH - 4, 3);
+					ctx.fill();
+				}
+
+				ctx.fillStyle = '#38bdf8';
+				ctx.fillRect(lienzoW - 14, lienzoH - 14, 14, 14);
+
+				requestAnimationFrame(actualizar);
+			}
+
+			function roundRect(ctx, x, y, w, h, r) {
+				ctx.beginPath();
+				ctx.moveTo(x + r, y);
+				ctx.lineTo(x + w - r, y);
+				ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+				ctx.lineTo(x + w, y + h - r);
+				ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+				ctx.lineTo(x + r, y + h);
+				ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+				ctx.lineTo(x, y + r);
+				ctx.quadraticCurveTo(x, y, x + r, y);
+				ctx.closePath();
+			}
+
+			// === EVENTOS DE BOTONES ===
+			selectorEstrategia.addEventListener('change', () => {
+				modoLayout = selectorEstrategia.value;
+				actualizarMetricasUI();
+			});
+
+			controlGap.addEventListener('input', () => {
+				const nuevoGap = controlGap.valueAsNumber;
+				if (!Number.isFinite(nuevoGap) || nuevoGap < 0) {
+					throw new RangeError('gap debe ser un número finito no negativo');
+				}
+				gap = nuevoGap;
+				valorGap.textContent = `${gap} px`;
+			});
+
+			document.getElementById('btn-desktop').addEventListener('click', () => { lienzoW = 1000; lienzoH = 560; });
+			document.getElementById('btn-tablet').addEventListener('click', () => { lienzoW = 620; lienzoH = 520; });
+			document.getElementById('btn-mobile').addEventListener('click', () => { lienzoW = 360; lienzoH = 520; });
+
+			document.getElementById('btn-add').addEventListener('click', () => {
+				const colores = ['#ec4899', '#14b8a6', '#f97316', '#a855f7', '#06b6d4'];
+				contadorId++;
+				elementos.push({
+					id: contadorId,
+					nombre: `Modulo Extra #${contadorId}`,
+					minW: 220,
+					areaMin: 32000,
+					peso: 1,
+					color: colores[contadorId % colores.length],
+					esLista: false
+				});
+				invalidarCacheLayouts();
+			});
+
+			document.getElementById('btn-remove').addEventListener('click', () => {
+				if (elementos.length > 1) {
+					const eliminado = elementos.pop();
+					estadoVisual.delete(eliminado.id);
+					invalidarCacheLayouts();
+				}
+			});
+
+			// === EVENTOS DE ARRASTRE Y SCROLL EN CANVAS ===
+			window.addEventListener('mousemove', (e) => {
+				if (arrastrandoBorde) {
+					const deltaX = e.clientX - dragStartX;
+					const deltaY = e.clientY - dragStartY;
+					if (arrastrandoBorde === 'right' || arrastrandoBorde === 'corner') {
+						lienzoW = Math.min(1200, Math.max(260, Math.round(dragStartW + deltaX * 2)));
+					}
+					if (arrastrandoBorde === 'bottom' || arrastrandoBorde === 'corner') {
+						lienzoH = Math.min(800, Math.max(220, Math.round(dragStartH + deltaY)));
+					}
+					return;
+				}
+
+				const rect = canvas.getBoundingClientRect();
+				const mx = e.clientX - rect.left;
+				const my = e.clientY - rect.top;
+				const dentroX = mx >= 0 && mx <= lienzoW;
+				const dentroY = my >= 0 && my <= lienzoH;
+				const cercaDerecha = dentroY && mx >= lienzoW - 16 && mx <= lienzoW + 4;
+				const cercaAbajo = dentroX && my >= lienzoH - 16 && my <= lienzoH + 4;
+
+				if (cercaDerecha && cercaAbajo) canvas.style.cursor = 'nwse-resize';
+				else if (cercaDerecha) canvas.style.cursor = 'ew-resize';
+				else if (cercaAbajo) canvas.style.cursor = 'ns-resize';
+				else canvas.style.cursor = 'default';
+			});
+
+			canvas.addEventListener('mousedown', (e) => {
+				const rect = canvas.getBoundingClientRect();
+				const mx = e.clientX - rect.left;
+				const my = e.clientY - rect.top;
+				const cercaDerecha = mx >= lienzoW - 16;
+				const cercaAbajo = my >= lienzoH - 16;
+
+				if (cercaDerecha && cercaAbajo) arrastrandoBorde = 'corner';
+				else if (cercaDerecha) arrastrandoBorde = 'right';
+				else if (cercaAbajo) arrastrandoBorde = 'bottom';
+
+				if (arrastrandoBorde) {
+					dragStartX = e.clientX;
+					dragStartY = e.clientY;
+					dragStartW = lienzoW;
+					dragStartH = lienzoH;
+				}
+			});
+
+			window.addEventListener('mouseup', () => {
+				arrastrandoBorde = null;
+			});
+
+			canvas.addEventListener('wheel', (e) => {
+				if (maxScrollY > 0) {
+					e.preventDefault();
+					scrollY += e.deltaY * 0.6;
+				}
+			}, { passive: false });
+
+			requestAnimationFrame(actualizar);
+		});
+	</script>
+</body>
+
+</html>

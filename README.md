@@ -162,6 +162,24 @@ Rust y WebAssembly podrían ser opciones si las mediciones justifican optimizar 
 *Las entradas se ordenan de la más reciente a la más antigua. El proceso es el producto (creo que eso es liberador).*
 ---
 
+## 2026-12-13 — ¿Traductor de intenciones?
+
+Originalmente planeé 3 estrategias, pero mientras divagaba y desarrollaba me fui dando cuenta de que tal vez este proyecto no está llevando el rumbo que esperaba. Me volví a preguntar: *¿el diseño es una intención humana por naturaleza?*
+
+Siguiendo este hilo de pensamiento y con mis 3 estrategias base, decidí investigar acerca de otras técnicas utilizadas comúnmente. Así fue como terminé con 8 estrategias bajo un mismo contrato determinista (y 57 pruebas unitarias validando que ninguna rompa las reglas):
+
+- **Masonry**
+- **Flex Wrap**
+- **Justified Row**
+- **Bento**
+- **Intrinsic Grid**
+- **Switcher**
+- **Asymmetric Split**
+- **Cluster**
+
+Como conclusión por hoy, ReForm empieza a parecer una especie de biblioteca de motores de layout que permite combinar intenciones de diseño en una misma pantalla. Todavía no existe esa funcionalidad, y anticiparla ahora sería apresurado: falta probar cómo reaccionan las estrategias con objetos distintos.
+
+---
 ## 2026-12-10 — De simulador a motor determinista
 
 Al principio quise que los elementos se comportaran como cuerpos blandos: que se repelieran, cedieran y encontraran un equilibrio. No quería solo un efecto visual. Esperaba que la simulación encontrara la distribución y que ese mismo movimiento sirviera para animarla. Intentaba resolver el layout y animarlo con un solo proceso.
@@ -187,25 +205,6 @@ Han pasado unos buenos meses. Estuve ocupado con el proyecto terminal de la univ
 Estos meses no fueron una pérdida. Cuando tenía tiempo, pensaba en cómo debería funcionar ReForm. Como uso EndeavourOS, descubrí KWin, el gestor de ventanas de KDE. Me pareció increíble la idea de dividir el espacio y asignar lugares. Mientras divagaba sobre eso, volví a pensar en el agua y, finalmente, en los contenedores de agua.
 
 Ahora que reviso el repositorio, me da algo de ñañaras. También me di cuenta de que planteé mal el proyecto, mi intención no es casarme con una sola idea, sino experimentar para descubrir qué funciona y resuelve mejor el problema del layout. Así que modifiqué el README para reflejar ese cambio.
-
----
-
-## 2026-12-13 — ¿Traductor de intenciones?
-
-Originalmente planeé 3 estrategias, pero mientras divagaba y desarrollaba me fui dando cuenta de que tal vez este proyecto no está llevando el rumbo que esperaba. Me volví a preguntar: *¿el diseño es una intención humana por naturaleza?*
-
-Siguiendo este hilo de pensamiento y con mis 3 estrategias base, decidí investigar acerca de otras técnicas utilizadas comúnmente. Así fue como terminé con 8 estrategias bajo un mismo contrato determinista (y 57 pruebas unitarias validando que ninguna rompa las reglas):
-
-- **Masonry**
-- **Flex Wrap**
-- **Justified Row**
-- **Bento**
-- **Intrinsic Grid**
-- **Switcher**
-- **Asymmetric Split**
-- **Cluster**
-
-Como conclusión por hoy, ReForm empieza a parecer una especie de biblioteca de motores de layout que permite combinar intenciones de diseño en una misma pantalla. Todavía no existe esa funcionalidad, y anticiparla ahora sería apresurado: falta probar cómo reaccionan las estrategias con objetos distintos.
 
 ---
 ## 2026-07-05 — Dominios sin ser dominios
