@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { calculateLayout, validateLayoutResult } from './calculateLayout';
 import { calculateLayoutMetrics } from './metrics';
 import type { LayoutElement, LayoutMode } from './types';
+import { layoutPresets } from '../demo/demoElements';
 
 const element = (id: number, overrides: Partial<LayoutElement> = {}): LayoutElement => ({
 	id,
@@ -74,6 +75,175 @@ describe('calculateLayout global invariants', () => {
 
 		expect(() => validateLayoutResult(width, elements, options, result)).not.toThrow();
 		expect(result.blocks).toHaveLength(elements.length);
+	});
+
+	it.each([
+		['Escritorio', 1000],
+		['Tablet', 620]
+	] as const)('keeps Masonry elements in one column at %s (%i px)', (_name, width) => {
+		const elements = [
+			element(1, { minWidth: 150 }),
+			element(2, { minWidth: 150 }),
+			element(3, { minWidth: 420 }),
+			element(4, { minWidth: 150 })
+		];
+		const gap = 10;
+		const padding = 12;
+		const usableWidth = width - padding * 2;
+		const minColumnWidth = Math.min(...elements.map(({ minWidth }) => minWidth));
+		const columnCount = Math.max(
+			1,
+			Math.floor((usableWidth + gap) / (minColumnWidth + gap))
+		);
+		const columnWidth = (
+			usableWidth - gap * (columnCount - 1)
+		) / columnCount;
+		const result = calculateLayout(width, elements, {
+			mode: 'masonry',
+			gap,
+			padding
+		});
+
+		for (const block of result.blocks) {
+			if (block.element.minWidth > columnWidth) {
+				expect(block.width).toBe(usableWidth);
+				continue;
+			}
+
+			expect(block.width).toBeCloseTo(columnWidth, 8);
+			const column = Math.round((block.x - padding) / (columnWidth + gap));
+			expect(block.x).toBeCloseTo(
+				padding + column * (columnWidth + gap),
+				8
+			);
+		}
+		expect(calculateLayoutMetrics(
+			width,
+			result.blocks,
+			result.contentHeight,
+			padding
+		).stretchOverhead).toBe(0);
+	});
+
+	it('justifies rows proportionally to intrinsic aspect ratio', () => {
+		const elements = [
+			element(1, { minWidth: 100, measureHeight: (width) => width }),
+			element(2, { minWidth: 200, measureHeight: (width) => width / 2 }),
+			element(3, { minWidth: 150, measureHeight: (width) => width / 1.5 })
+		];
+		const gap = 10;
+		const padding = 12;
+		const width = 1000;
+		const usableWidth = width - padding * 2;
+		const justified = calculateLayout(width, elements, {
+			mode: 'justified-row',
+			gap,
+			padding
+		});
+		const flexWrap = calculateLayout(width, elements, {
+			mode: 'flex-wrap',
+			gap,
+			padding
+		});
+
+		expect(justified.blocks).toHaveLength(3);
+		expect(justified.blocks[1].width / justified.blocks[0].width).toBeCloseTo(2, 8);
+		expect(justified.blocks[2].width / justified.blocks[0].width).toBeCloseTo(1.5, 8);
+		expect(flexWrap.blocks[1].width / flexWrap.blocks[0].width).not.toBeCloseTo(2, 2);
+		expect(
+			justified.blocks[2].x + justified.blocks[2].width
+		).toBeCloseTo(padding + usableWidth, 8);
+		expect(justified.blocks.every((block) =>
+			block.height === block.measuredHeight
+		)).toBe(true);
+		expect(calculateLayoutMetrics(
+			width,
+			justified.blocks,
+			justified.contentHeight,
+			padding
+		).stretchOverhead).toBe(0);
+		expect(usableWidth).toBeGreaterThan(0);
+	});
+
+	it.each([
+		[1000, 4],
+		[620, 3],
+		[360, 1],
+		[250, 1]
+	])('aligns Bento block edges to the %i px grid with %i tracks', (
+		containerWidth,
+		expectedColumnCount
+	) => {
+		const gap = 10;
+		const padding = 12;
+		const usableWidth = Math.max(0, containerWidth - padding * 2);
+		const columnCount = expectedColumnCount;
+		const colWidth = (
+			usableWidth - (columnCount - 1) * gap
+		) / columnCount;
+		const trackStride = colWidth + gap;
+		const elements = [
+			element(1, { minWidth: 140 }),
+			element(2, { minWidth: 240 }),
+			element(3, { minWidth: 430 })
+		];
+		const result = calculateLayout(containerWidth, elements, {
+			mode: 'bento',
+			gap,
+			padding
+		});
+
+		for (const block of result.blocks) {
+			const startColumn = Math.round((block.x - padding) / trackStride);
+			const colSpan = Math.round((block.width + gap) / trackStride);
+
+			expect(block.x).toBeCloseTo(
+				padding + startColumn * trackStride,
+				8
+			);
+			expect(block.x + block.width).toBeCloseTo(
+				padding + (startColumn + colSpan) * trackStride - gap,
+				8
+			);
+			expect(startColumn + colSpan).toBeLessThanOrEqual(columnCount);
+		}
+	});
+
+	it('keeps all strategies geometrically valid across landing-page widths', () => {
+		const landingPage = layoutPresets.find((preset) => preset.id === 'landing-page');
+		if (!landingPage) {
+			throw new Error('falta el preset landing-page');
+		}
+
+		for (const gap of [0, 3, 10]) {
+			for (let width = 320; width <= 1300; width++) {
+				for (const mode of modes) {
+					const result = calculateLayout(
+						width,
+						landingPage.createElements(),
+						{ mode, gap, padding: 12 }
+					);
+
+					for (const block of result.blocks) {
+						expect(block.x + block.width).toBeLessThanOrEqual(
+							width - 12 + 0.0001
+						);
+						if (mode === 'bento') {
+							expect(block.height).toBe(block.measuredHeight);
+						}
+					}
+
+					if (mode === 'bento') {
+						expect(calculateLayoutMetrics(
+							width,
+							result.blocks,
+							result.contentHeight,
+							12
+						).stretchOverhead).toBe(0);
+					}
+				}
+			}
+		}
 	});
 
 	it('matches one-column stacking in mobile width', () => {
@@ -293,6 +463,66 @@ describe('calculateLayout global invariants', () => {
 			invalidResult
 		)).toThrow(/solapan|más de una vez/);
 	});
+
+	it('rejects layouts whose neighboring blocks violate the configured gap', () => {
+		const first = element(1);
+		const second = element(2);
+		const options = { mode: 'flex-wrap' as const, gap: 10, padding: 12 };
+
+		const horizontalNeighborResult = {
+			contentHeight: 124,
+			blocks: [
+				{
+					id: first.id,
+					element: first,
+					x: 12,
+					y: 12,
+					width: 100,
+					height: 100,
+					measuredHeight: 100
+				},
+				{
+					id: second.id,
+					element: second,
+					x: 121,
+					y: 12,
+					width: 100,
+					height: 100,
+					measuredHeight: 100
+				}
+			]
+		};
+		expect(() => validateLayoutResult(
+			400,
+			[first, second],
+			options,
+			horizontalNeighborResult
+		)).toThrow(/gap horizontal/);
+
+		expect(() => validateLayoutResult(400, [first, second], options, {
+			contentHeight: 233,
+			blocks: [
+				{
+					id: first.id,
+					element: first,
+					x: 12,
+					y: 12,
+					width: 100,
+					height: 100,
+					measuredHeight: 100
+				},
+				{
+					id: second.id,
+					element: second,
+					x: 12,
+					y: 121,
+					width: 100,
+					height: 100,
+					measuredHeight: 100
+				}
+			]
+		})).toThrow(/gap vertical/);
+	});
 });
 
 describe('calculateLayoutMetrics', () => {
@@ -310,6 +540,39 @@ describe('calculateLayoutMetrics', () => {
 			expect(metrics.stretchOverhead).toBe(0);
 			expect(metrics.contentHeight).toBe(24);
 		}
+	});
+
+	describe('layout presets', () => {
+		it.each(layoutPresets)('$nombre creates independent element data', (preset) => {
+			const first = preset.createElements();
+			const second = preset.createElements();
+
+			expect(first).not.toBe(second);
+			expect(first).not.toEqual([]);
+			expect(first[0]).not.toBe(second[0]);
+		});
+
+		it.each(layoutPresets)('$nombre satisfies every strategy and viewport', (preset) => {
+			const viewports = [1000, 620, 360];
+
+			for (const width of viewports) {
+				for (const mode of modes) {
+					const elements = preset.createElements();
+					const result = calculateLayout(width, elements, {
+						mode,
+						gap: 10,
+						padding: 12
+					});
+
+					expect(() => validateLayoutResult(
+						width,
+						elements,
+						{ mode, gap: 10, padding: 12 },
+						result
+					)).not.toThrow();
+				}
+			}
+		});
 	});
 
 	it('returns finite, bounded metrics for valid geometry', () => {

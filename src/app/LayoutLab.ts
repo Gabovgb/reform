@@ -1,4 +1,7 @@
-import { createDemoElements, createExtraElement } from '../demo/demoElements';
+import {
+	createExtraElement,
+	getLayoutPreset
+} from '../demo/demoElements';
 import { calculateLayout } from '../layout/calculateLayout';
 import {
 	calculateLayoutMetrics,
@@ -59,7 +62,9 @@ export function mountLayoutLab(): void {
 	}
 
 	const strategySelector = requiredElement<HTMLSelectElement>('#layout-mode');
+	const presetSelector = requiredElement<HTMLSelectElement>('#preset-mode');
 	const layoutStatus = requiredElement<HTMLElement>('#layout-status');
+	const presetDescription = requiredElement<HTMLElement>('#preset-description');
 	const gapControl = requiredElement<HTMLInputElement>('#gap-control');
 	const gapValue = requiredElement<HTMLOutputElement>('#gap-value');
 	const renderer = new LayoutCanvasRenderer(context);
@@ -77,14 +82,25 @@ export function mountLayoutLab(): void {
 	let dragStartHeight = 0;
 	let dragScaleX = 1;
 	let dragScaleY = 1;
-	let nextElementId = 5;
-	let elements: LayoutElement[] = createDemoElements();
+	let elements: LayoutElement[] = getLayoutPreset(presetSelector.value).createElements();
+	let nextElementId = getNextElementId(elements);
 	let layoutRevision = 0;
 	let cachedSignature = '';
 	let currentLayouts = new Map<LayoutMode, LayoutResult>();
 	let currentMetrics = new Map<LayoutMode, LayoutMetrics>();
 	let lastStatus = '';
 	let previousFrameTime: number | null = null;
+
+	function getNextElementId(currentElements: LayoutElement[]): number {
+		return currentElements.reduce(
+			(maximum, element) => Math.max(maximum, element.id),
+			0
+		);
+	}
+
+	function invalidateLayoutCache(): void {
+		layoutRevision++;
+	}
 
 	function updateMetricsUI(): void {
 		for (const mode of LAYOUT_MODES) {
@@ -201,6 +217,18 @@ export function mountLayoutLab(): void {
 		updateMetricsUI();
 	});
 
+	presetSelector.addEventListener('change', () => {
+		const preset = getLayoutPreset(presetSelector.value);
+		elements = preset.createElements();
+		nextElementId = getNextElementId(elements);
+		presetDescription.textContent = preset.descripcion;
+		renderer.resetVisualState();
+		currentLayouts.clear();
+		currentMetrics.clear();
+		scrollY = 0;
+		invalidateLayoutCache();
+	});
+
 	gapControl.addEventListener('input', () => {
 		const newGap = gapControl.valueAsNumber;
 		if (!Number.isFinite(newGap) || newGap < 0) {
@@ -225,14 +253,14 @@ export function mountLayoutLab(): void {
 	requiredElement<HTMLButtonElement>('#btn-add').addEventListener('click', () => {
 		nextElementId++;
 		elements.push(createExtraElement(nextElementId));
-		layoutRevision++;
+		invalidateLayoutCache();
 	});
 	requiredElement<HTMLButtonElement>('#btn-remove').addEventListener('click', () => {
 		if (elements.length > 1) {
 			const removedElement = elements.pop();
 			if (removedElement) {
 				renderer.removeVisualBlock(removedElement.id);
-				layoutRevision++;
+				invalidateLayoutCache();
 			}
 		}
 	});

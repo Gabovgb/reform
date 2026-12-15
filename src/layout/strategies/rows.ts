@@ -1,4 +1,4 @@
-import type { LayoutElement, LayoutMode, LayoutResult } from '../types';
+import type { LayoutBlock, LayoutElement, LayoutMode, LayoutResult } from '../types';
 
 interface RowsOptions {
 	mode: Extract<LayoutMode, 'flex-wrap' | 'justified-row'>;
@@ -32,10 +32,16 @@ function distributeIntegers(total: number, shares: number[]): number[] {
 	return integers;
 }
 
-export function calculateRowsLayout(
+interface JustifiedElement {
+	element: LayoutElement;
+	aspectRatio: number;
+	baseHeight: number;
+}
+
+function calculateFlexWrapLayout(
 	containerWidth: number,
 	elements: LayoutElement[],
-	{ mode, gap, padding }: RowsOptions,
+	{ gap, padding }: RowsOptions,
 	measureHeight: MeasureHeight
 ): LayoutResult {
 	const usableWidth = Math.max(1, containerWidth - padding * 2);
@@ -60,7 +66,7 @@ export function calculateRowsLayout(
 		rows.push(currentRow);
 	}
 
-	const blocks = [];
+	const blocks: LayoutBlock[] = [];
 	let cursorY = padding;
 
 	for (const row of rows) {
@@ -88,7 +94,7 @@ export function calculateRowsLayout(
 				x: cursorX,
 				y: cursorY,
 				width,
-				height: mode === 'justified-row' ? rowHeight : measuredHeight,
+				height: measuredHeight,
 				measuredHeight
 			});
 			cursorX += width + gap;
@@ -102,4 +108,129 @@ export function calculateRowsLayout(
 		: cursorY - gap + padding;
 
 	return { blocks, contentHeight };
+}
+
+function median(values: number[]): number {
+	const middle = Math.floor(values.length / 2);
+	const sorted = [...values].sort((a, b) => a - b);
+	return sorted.length % 2 === 0
+		? (sorted[middle - 1] + sorted[middle]) / 2
+		: sorted[middle];
+}
+
+function calculateJustifiedRowLayout(
+	containerWidth: number,
+	elements: LayoutElement[],
+	{ gap, padding }: RowsOptions,
+	measureHeight: MeasureHeight
+): LayoutResult {
+	if (elements.length === 0) {
+		return { blocks: [], contentHeight: padding * 2 };
+	}
+
+	const usableWidth = Math.max(1, containerWidth - padding * 2);
+	const justifiedElements: JustifiedElement[] = elements.map((element) => {
+		const baseHeight = measureHeight(element, element.minWidth);
+		return {
+			element,
+			baseHeight,
+			aspectRatio: element.minWidth / Math.max(1, baseHeight)
+		};
+	});
+	const targetHeight = median(justifiedElements.map(({ baseHeight }) => baseHeight));
+	const blocks: LayoutBlock[] = [];
+	let cursorY = padding;
+	let elementIndex = 0;
+
+	while (elementIndex < justifiedElements.length) {
+		const row: JustifiedElement[] = [];
+		let aspectRatioTotal = 0;
+		let rowHeight = 0;
+
+		while (elementIndex < justifiedElements.length) {
+			const next = justifiedElements[elementIndex];
+			const candidateRow = [...row, next];
+			const candidateAspectRatioTotal = aspectRatioTotal + next.aspectRatio;
+			const candidateWidth = usableWidth - gap * (candidateRow.length - 1);
+			const candidateHeight = candidateWidth / candidateAspectRatioTotal;
+			const respectsMinimums = candidateRow.every(({ element, aspectRatio }) =>
+				candidateHeight * aspectRatio >=
+					Math.min(element.minWidth, usableWidth) - 0.0001
+			);
+
+			if (!respectsMinimums && row.length > 0) {
+				break;
+			}
+
+			if (row.length === 0) {
+				row.push(next);
+				aspectRatioTotal = candidateAspectRatioTotal;
+				rowHeight = candidateHeight;
+				elementIndex++;
+				if (rowHeight <= targetHeight) {
+					break;
+				}
+				continue;
+			}
+
+			if (candidateHeight <= targetHeight) {
+				if (Math.abs(candidateHeight - targetHeight) <=
+					Math.abs(rowHeight - targetHeight)) {
+					row.push(next);
+					aspectRatioTotal = candidateAspectRatioTotal;
+					rowHeight = candidateHeight;
+					elementIndex++;
+				}
+				break;
+			}
+
+			row.push(next);
+			aspectRatioTotal = candidateAspectRatioTotal;
+			rowHeight = candidateHeight;
+			elementIndex++;
+		}
+
+		const distributableWidth = usableWidth - gap * (row.length - 1);
+		rowHeight = distributableWidth / aspectRatioTotal;
+		let assignedWidth = 0;
+		let cursorX = padding;
+		let rowMeasuredHeight = 0;
+
+		row.forEach(({ element, aspectRatio }, index) => {
+			const width = index === row.length - 1
+				? distributableWidth - assignedWidth
+				: rowHeight * aspectRatio;
+			const measuredHeight = measureHeight(element, width);
+			blocks.push({
+				id: element.id,
+				element,
+				x: cursorX,
+				y: cursorY,
+				width,
+				height: measuredHeight,
+				measuredHeight
+			});
+			assignedWidth += width;
+			cursorX += width + gap;
+			rowMeasuredHeight = Math.max(rowMeasuredHeight, measuredHeight);
+		});
+
+		cursorY += rowMeasuredHeight + gap;
+	}
+
+	return {
+		blocks,
+		contentHeight: cursorY - gap + padding
+	};
+}
+
+export function calculateRowsLayout(
+	containerWidth: number,
+	elements: LayoutElement[],
+	options: RowsOptions,
+	measureHeight: MeasureHeight
+): LayoutResult {
+	return options.mode === 'justified-row'
+		? calculateJustifiedRowLayout(containerWidth, elements, options, measureHeight)
+		: calculateFlexWrapLayout(containerWidth, elements, options, measureHeight);
 }

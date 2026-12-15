@@ -189,10 +189,36 @@ export function validateLayoutResult(
 		const a = result.blocks[i];
 		for (let j = i + 1; j < result.blocks.length; j++) {
 			const b = result.blocks[j];
-			const overlapX = a.x < b.x + b.width && b.x < a.x + a.width;
-			const overlapY = a.y < b.y + b.height && b.y < a.y + a.height;
-			if (overlapX && overlapY) {
+			const overlapX = Math.min(a.x + a.width, b.x + b.width) -
+				Math.max(a.x, b.x);
+			const overlapY = Math.min(a.y + a.height, b.y + b.height) -
+				Math.max(a.y, b.y);
+			if (overlapX > 0.0001 && overlapY > 0.0001) {
 				throw new RangeError(`los bloques ${a.id} y ${b.id} se solapan`);
+			}
+			if (overlapY > 0.0001) {
+				const horizontalGap = Math.max(
+					a.x - (b.x + b.width),
+					b.x - (a.x + a.width),
+					0
+				);
+				if (horizontalGap < gap - 0.0001) {
+					throw new RangeError(
+						`el gap horizontal entre ${a.id} y ${b.id} es insuficiente`
+					);
+				}
+			}
+			if (overlapX > 0.0001) {
+				const verticalGap = Math.max(
+					a.y - (b.y + b.height),
+					b.y - (a.y + a.height),
+					0
+				);
+				if (verticalGap < gap - 0.0001) {
+					throw new RangeError(
+						`el gap vertical entre ${a.id} y ${b.id} es insuficiente`
+					);
+				}
 			}
 		}
 	}

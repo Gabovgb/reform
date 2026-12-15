@@ -28,6 +28,10 @@ export class LayoutCanvasRenderer {
 		this.visualBlocks.delete(id);
 	}
 
+	resetVisualState(): void {
+		this.visualBlocks.clear();
+	}
+
 	draw(blocks: LayoutBlock[], frame: CanvasFrame): void {
 		const { context } = this;
 		context.clearRect(0, 0, frame.width, frame.height);

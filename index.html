@@ -23,6 +23,12 @@
 					<option value="asymmetric-split">Asymmetric Split</option>
 					<option value="cluster">Cluster</option>
 				</select>
+				<label class="info" for="preset-mode">Escenario</label>
+				<select id="preset-mode">
+					<option value="dashboard" selected>Dashboard analítico</option>
+					<option value="pinterest-gallery">Galería tipo Pinterest</option>
+					<option value="landing-page">Landing promocional</option>
+				</select>
 				<div class="control-gap">
 					<label for="gap-control">Gap</label>
 					<input id="gap-control" type="range" min="0" max="32" step="1" value="3" />
@@ -39,6 +45,9 @@
 		<section class="comparativa" aria-label="Comparativa de estrategias de layout">
 			<div class="comparativa-header">
 				<h2>Comparativa de estrategias</h2>
+				<p id="preset-description" class="info" aria-live="polite">
+					KPIs, una gráfica y una tabla de registros.
+				</p>
 				<p>Ocupación incluye los espacios de separación (gap).</p>
 				<p id="layout-status" class="info">Calculando layout...</p>
 			</div>

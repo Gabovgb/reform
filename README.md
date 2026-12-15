@@ -155,6 +155,12 @@ Prototipos pequeños para explorar enfoques sin frameworks ni dependencias innec
 
 Rust y WebAssembly podrían ser opciones si las mediciones justifican optimizar el rendimiento. No son un paso decidido de antemano.
 
+## Benchmark
+
+Ejecuta `pnpm benchmark` para medir las estrategias con todos los presets en desktop (1000 px), tablet (620 px) y móvil (360 px). El reporte JSON se genera en `benchmarks/baseline.json`; incluye altura, ocupación, estiramiento, desplazamiento entre viewports y tiempo promedio por cálculo.
+
+El benchmark realiza 20 iteraciones de calentamiento y promedia 100 cálculos por combinación. Las métricas geométricas son reproducibles; el tiempo depende del entorno y se acompaña con la versión de Node y la plataforma para contextualizarlo. El script está incluido en el chequeo habitual con `pnpm exec tsc --noEmit`.
+
 ---
 
 ## Bitácora de investigación
@@ -166,7 +172,7 @@ Rust y WebAssembly podrían ser opciones si las mediciones justifican optimizar 
 
 Originalmente planeé 3 estrategias, pero mientras divagaba y desarrollaba me fui dando cuenta de que tal vez este proyecto no está llevando el rumbo que esperaba. Me volví a preguntar: *¿el diseño es una intención humana por naturaleza?*
 
-Siguiendo este hilo de pensamiento y con mis 3 estrategias base, decidí investigar acerca de otras técnicas utilizadas comúnmente. Así fue como terminé con 8 estrategias bajo un mismo contrato determinista (y 57 pruebas unitarias validando que ninguna rompa las reglas):
+Siguiendo este hilo de pensamiento y con mis 3 estrategias base, decidí investigar acerca de otras técnicas utilizadas comúnmente. Así fue como terminé con 8 estrategias bajo un mismo contrato determinista (y 72 pruebas unitarias validando que ninguna rompa las reglas):
 
 - **Masonry**
 - **Flex Wrap**
@@ -176,6 +182,8 @@ Siguiendo este hilo de pensamiento y con mis 3 estrategias base, decidí investi
 - **Switcher**
 - **Asymmetric Split**
 - **Cluster**
+
+En la implementación actual, **Masonry** asigna cada elemento a una sola columna corta; si su `minWidth` no cabe, ocupa una fila completa. **Bento** es la estrategia con spans: coloca rectángulos sobre tracks discretos usando el perfil de altura. **Flex Wrap** conserva alturas medidas y reparte por igual el ancho sobrante; **Justified Row** agrupa según una altura objetivo basada en las alturas intrínsecas de referencia y calcula anchos proporcionales a la relación de aspecto. Son modelos deterministas del laboratorio, no implementaciones universales de cada patrón.
 
 Como conclusión por hoy, ReForm empieza a parecer una especie de biblioteca de motores de layout que permite combinar intenciones de diseño en una misma pantalla. Todavía no existe esa funcionalidad, y anticiparla ahora sería apresurado: falta probar cómo reaccionan las estrategias con objetos distintos.
 

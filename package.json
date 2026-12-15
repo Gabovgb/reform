@@ -7,9 +7,12 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "test": "vitest run",
+    "benchmark": "tsx scripts/benchmark.ts",
     "preview": "vite preview"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
     "typescript": "~6.0.2",
     "vite": "^8.0.12",
     "vitest": "^5.1.2"

@@ -25,19 +25,19 @@ export function calculateMasonryLayout(
 	const blocks = [];
 
 	for (const element of elements) {
-		const span = Math.min(
-			columnCount,
-			Math.max(1, Math.ceil((element.minWidth + gap) / (columnWidth + gap)))
-		);
-		const width = span * columnWidth + gap * (span - 1);
+		const requiresFullRow = element.minWidth > columnWidth;
+		const width = requiresFullRow ? usableWidth : columnWidth;
 		let startColumn = 0;
 		let y = Infinity;
 
-		for (let start = 0; start <= columnCount - span; start++) {
-			const candidateY = Math.max(...columnBottoms.slice(start, start + span));
-			if (candidateY < y) {
-				y = candidateY;
-				startColumn = start;
+		if (requiresFullRow) {
+			y = Math.max(...columnBottoms);
+		} else {
+			for (let column = 0; column < columnCount; column++) {
+				if (columnBottoms[column] < y) {
+					y = columnBottoms[column];
+					startColumn = column;
+				}
 			}
 		}
 
@@ -45,7 +45,9 @@ export function calculateMasonryLayout(
 		blocks.push({
 			id: element.id,
 			element,
-			x: padding + startColumn * (columnWidth + gap),
+			x: requiresFullRow
+				? padding
+				: padding + startColumn * (columnWidth + gap),
 			y,
 			width,
 			height,
@@ -53,14 +55,19 @@ export function calculateMasonryLayout(
 		});
 
 		const nextBottom = y + height + gap;
-		for (let column = startColumn; column < startColumn + span; column++) {
-			columnBottoms[column] = nextBottom;
+		if (requiresFullRow) {
+			columnBottoms.fill(nextBottom);
+		} else {
+			columnBottoms[startColumn] = nextBottom;
 		}
 	}
 
-	const contentBottom = Math.max(...columnBottoms);
+	const contentBottom = blocks.reduce(
+		(max, block) => Math.max(max, block.y + block.height),
+		padding
+	);
 	return {
 		blocks,
-		contentHeight: contentBottom - gap + padding
+		contentHeight: contentBottom + padding
 	};
 }

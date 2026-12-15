@@ -69,6 +69,10 @@ select {
 	padding-right: 28px;
 }
 
+.preset-description {
+	max-width: 100%;
+}
+
 .control-gap {
 	display: flex;
 	align-items: center;
