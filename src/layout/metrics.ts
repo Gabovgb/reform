@@ -16,8 +16,12 @@ export function calculateLayoutMetrics(
 		throw new RangeError('padding debe ser finito y no negativo');
 	}
 
-	const usableWidth = Math.max(1, containerWidth - padding * 2);
-	const usableHeight = Math.max(0, contentHeight - padding * 2);
+	const effectivePadding = Math.min(
+		padding,
+		Math.max(0, (containerWidth - 1) / 2)
+	);
+	const usableWidth = Math.max(1, containerWidth - effectivePadding * 2);
+	const usableHeight = Math.max(0, contentHeight - effectivePadding * 2);
 	const blockArea = blocks.reduce(
 		(sum, block) => sum + block.width * block.height,
 		0

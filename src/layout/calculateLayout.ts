@@ -7,12 +7,20 @@ import { calculateAsymmetricSplitLayout } from './strategies/asymmetric-split';
 import { calculateClusterLayout } from './strategies/cluster';
 import type { LayoutBlock, LayoutElement, LayoutOptions, LayoutResult } from './types';
 
+function getEffectivePadding(containerWidth: number, padding: number): number {
+	return Math.min(padding, Math.max(0, (containerWidth - 1) / 2));
+}
+
 export function calculateLayout(
 	containerWidth: number,
 	elements: LayoutElement[],
 	options: LayoutOptions
 ): LayoutResult {
 	validateInput(containerWidth, elements, options);
+	const effectiveOptions = {
+		...options,
+		padding: getEffectivePadding(containerWidth, options.padding)
+	};
 
 	const measureHeight = (element: LayoutElement, width: number): number => {
 		const preferredHeight = element.measureHeight !== undefined
@@ -28,55 +36,55 @@ export function calculateLayout(
 		return Math.ceil(Math.max(minHeight, preferredHeight));
 	};
 
-	const result = options.mode === 'masonry'
+	const result = effectiveOptions.mode === 'masonry'
 		? calculateMasonryLayout(
 			containerWidth,
 			elements,
-			options,
+			effectiveOptions,
 			measureHeight
 		)
-		: options.mode === 'bento'
+		: effectiveOptions.mode === 'bento'
 		? calculateBentoLayout(
 			containerWidth,
 			elements,
-			options,
+			effectiveOptions,
 			measureHeight
 		)
-		: options.mode === 'intrinsic-grid'
+		: effectiveOptions.mode === 'intrinsic-grid'
 		? calculateIntrinsicGridLayout(
 			containerWidth,
 			elements,
-			options,
+			effectiveOptions,
 			measureHeight
 		)
-		: options.mode === 'switcher'
+		: effectiveOptions.mode === 'switcher'
 		? calculateSwitcherLayout(
 			containerWidth,
 			elements,
-			options,
+			effectiveOptions,
 			measureHeight
 		)
-		: options.mode === 'asymmetric-split'
+		: effectiveOptions.mode === 'asymmetric-split'
 		? calculateAsymmetricSplitLayout(
 				containerWidth,
 				elements,
-				options,
+				effectiveOptions,
 				measureHeight
 			)
-		: options.mode === 'cluster'
+		: effectiveOptions.mode === 'cluster'
 		? calculateClusterLayout(
 				containerWidth,
 				elements,
-				options,
+				effectiveOptions,
 				measureHeight
 			)
 		: calculateRowsLayout(
 			containerWidth,
 			elements,
 			{
-				mode: options.mode,
-				gap: options.gap,
-				padding: options.padding
+				mode: effectiveOptions.mode,
+				gap: effectiveOptions.gap,
+				padding: effectiveOptions.padding
 			},
 			measureHeight
 		);
@@ -139,7 +147,9 @@ export function validateLayoutResult(
 	{ gap, padding, mode }: LayoutOptions,
 	result: LayoutResult
 ): void {
-	if (!Number.isFinite(result.contentHeight) || result.contentHeight < padding * 2) {
+	const effectivePadding = getEffectivePadding(containerWidth, padding);
+	if (!Number.isFinite(result.contentHeight) ||
+		result.contentHeight < effectivePadding * 2) {
 		throw new RangeError('contentHeight inválida');
 	}
 	if (result.blocks.length !== elements.length) {
@@ -147,7 +157,7 @@ export function validateLayoutResult(
 	}
 
 	const blockById = new Map<number, LayoutBlock>();
-	const usableRight = containerWidth - padding;
+	const usableRight = containerWidth - effectivePadding;
 
 	for (const block of result.blocks) {
 		if (blockById.has(block.id)) {
@@ -160,7 +170,8 @@ export function validateLayoutResult(
 			!Number.isFinite(block.measuredHeight)) {
 			throw new RangeError(`geometría inválida para el elemento ${block.id}`);
 		}
-		if (block.x < padding - 0.0001 || block.y < padding - 0.0001 ||
+		if (block.x < effectivePadding - 0.0001 ||
+			block.y < effectivePadding - 0.0001 ||
 			block.width <= 0 || block.height < 0 || block.measuredHeight < 0) {
 			throw new RangeError(`bloque fuera de las reglas básicas: ${block.id}`);
 		}
@@ -174,7 +185,7 @@ export function validateLayoutResult(
 			throw new RangeError(`el bloque ${block.id} es más bajo que su altura medida`);
 		}
 		if (block.width + 0.0001 < block.element.minWidth &&
-			containerWidth - padding * 2 >= block.element.minWidth) {
+			containerWidth - effectivePadding * 2 >= block.element.minWidth) {
 			throw new RangeError(`el bloque ${block.id} viola su minWidth`);
 		}
 	}

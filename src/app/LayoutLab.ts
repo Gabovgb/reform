@@ -65,7 +65,7 @@ function readRenderBackend(value: string): RenderBackend {
 }
 
 function getSafeLayoutWidth(width: number): number {
-	return Number.isFinite(width) ? Math.max(320, Math.round(width)) : 320;
+	return Number.isFinite(width) ? Math.max(1, Math.round(width)) : 1;
 }
 
 export function mountLayoutLab(): void {
@@ -284,51 +284,57 @@ export function mountLayoutLab(): void {
 	}
 
 	function renderFrame(timestamp: number): void {
-		if (viewportWidth <= 0 || containerHeight <= 0) {
-			requestAnimationFrame(renderFrame);
-			return;
-		}
-
-		recalculateLayoutsIfNeeded();
-		const layout = currentLayouts.get(selectedMode);
-		if (!layout) {
-			throw new Error(`No se calculó el layout seleccionado: ${selectedMode}`);
-		}
-
-		maxScrollY = Math.max(0, layout.contentHeight - containerHeight);
-		scrollY = Math.min(Math.max(0, scrollY), maxScrollY);
-		domRenderer.render(layout, containerWidth, selectedBackend === 'dom');
-		updateStatus();
-
-		if (selectedBackend === 'canvas') {
-			const pixelRatio = window.devicePixelRatio || 1;
-			const backingWidth = Math.max(1, Math.round(viewportWidth * pixelRatio));
-			const backingHeight = Math.max(1, Math.round(containerHeight * pixelRatio));
-			if (canvas.width !== backingWidth || canvas.height !== backingHeight) {
-				canvas.width = backingWidth;
-				canvas.height = backingHeight;
-				drawingContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+		try {
+			if (viewportWidth <= 0 || containerHeight <= 0) {
+				return;
 			}
 
-			const deltaTime = previousFrameTime === null
-				? 0
-				: Math.min((timestamp - previousFrameTime) / 1000, 0.1);
-			previousFrameTime = timestamp;
-			const blend = 1 - Math.exp(-ANIMATION_RATE * deltaTime);
-			renderer.draw(layout.blocks, {
-				width: viewportWidth,
-				height: containerHeight,
-				layoutWidth: containerWidth,
-				offsetX,
-				contentHeight: layout.contentHeight,
-				scrollY,
-				gap,
-				blend,
-				showViewportBounds: !windowWidthControl.checked
-			});
-		}
+			recalculateLayoutsIfNeeded();
+			const layout = currentLayouts.get(selectedMode);
+			if (!layout) {
+				throw new Error(`No se calculó el layout seleccionado: ${selectedMode}`);
+			}
 
-		requestAnimationFrame(renderFrame);
+			maxScrollY = Math.max(0, layout.contentHeight - containerHeight);
+			scrollY = Math.min(Math.max(0, scrollY), maxScrollY);
+			domRenderer.render(layout, containerWidth, selectedBackend === 'dom');
+			updateStatus();
+
+			if (selectedBackend === 'canvas') {
+				const pixelRatio = window.devicePixelRatio || 1;
+				const backingWidth = Math.max(1, Math.round(viewportWidth * pixelRatio));
+				const backingHeight = Math.max(1, Math.round(containerHeight * pixelRatio));
+				if (canvas.width !== backingWidth || canvas.height !== backingHeight) {
+					canvas.width = backingWidth;
+					canvas.height = backingHeight;
+					drawingContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+				}
+
+				const deltaTime = previousFrameTime === null
+					? 0
+					: Math.min((timestamp - previousFrameTime) / 1000, 0.1);
+				previousFrameTime = timestamp;
+				const blend = 1 - Math.exp(-ANIMATION_RATE * deltaTime);
+				renderer.draw(layout.blocks, {
+					width: viewportWidth,
+					height: containerHeight,
+					layoutWidth: containerWidth,
+					offsetX,
+					contentHeight: layout.contentHeight,
+					scrollY,
+					gap,
+					blend,
+					showViewportBounds: !windowWidthControl.checked
+				});
+			}
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			const status = `Error de layout: ${message}`;
+			layoutStatus.textContent = status;
+			lastStatus = status;
+		} finally {
+			requestAnimationFrame(renderFrame);
+		}
 	}
 
 	function setInspectorOpen(open: boolean): void {

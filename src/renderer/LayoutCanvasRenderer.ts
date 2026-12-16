@@ -1,6 +1,7 @@
 import type { LayoutBlock } from '../layout/types';
 import {
 	buildCanvasFontString,
+	getResponsiveTextCardPadding,
 	layoutPreparedText
 } from '../layout/textMeasure';
 import type { PreparedText } from '../layout/textMeasure';
@@ -158,10 +159,11 @@ export class LayoutCanvasRenderer {
 			return;
 		}
 
-		const innerWidth = Math.max(32, visual.width - textCard.paddingX * 2);
-		const innerX = visual.x + textCard.paddingX;
-		let cursorY = visual.y + textCard.paddingY;
-		const innerHeight = Math.max(0, visual.height - textCard.paddingY * 2);
+		const padding = getResponsiveTextCardPadding(textCard, visual.width);
+		const innerWidth = Math.max(1, visual.width - padding.paddingX * 2);
+		const innerX = visual.x + padding.paddingX;
+		let cursorY = visual.y + padding.paddingY;
+		const innerHeight = Math.max(0, visual.height - padding.paddingY * 2);
 
 		context.save();
 		context.beginPath();

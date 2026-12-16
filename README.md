@@ -165,6 +165,8 @@ El benchmark realiza 20 iteraciones de calentamiento y promedia 100 cálculos po
 
 La aplicación presenta el layout a pantalla completa. La Debug Toolbar flotante se abre o cierra con `Alt+D` y permite elegir preset y estrategia, alternar entre el ancho real de la ventana y uno simulado, ajustar `gap` y `padding`, y consultar métricas en vivo. El selector de renderizado permite comparar el canvas con tarjetas DOM reales, posicionadas exclusivamente con las coordenadas del solver y sin retroalimentar mediciones del DOM al layout.
 
+El solver admite viewports CSS menores a 320 px. Si un elemento no cabe en el ancho útil de una sola columna, se ajusta a ese ancho y su altura se vuelve a medir; el texto largo se distribuye por grafemas para evitar que las tarjetas se salgan horizontalmente. En tarjetas textuales, el padding interior se reduce proporcionalmente y ese mismo ancho útil se comparte entre la medición, Canvas y el renderizador DOM. Si el `padding` solicitado no deja al menos 1 px de ancho útil, se reduce al máximo compatible con el viewport.
+
 ---
 
 ## Bitácora de investigación

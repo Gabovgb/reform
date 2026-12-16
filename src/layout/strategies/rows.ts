@@ -133,7 +133,7 @@ function calculateJustifiedRowLayout(
 
 	const usableWidth = Math.max(1, containerWidth - padding * 2);
 	const justifiedElements: JustifiedElement[] = elements.map((element) => {
-		const baseHeight = measureHeight(element, element.minWidth);
+		const baseHeight = measureHeight(element, Math.min(element.minWidth, usableWidth));
 		return {
 			element,
 			baseHeight,

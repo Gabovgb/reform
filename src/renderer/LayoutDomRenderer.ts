@@ -1,4 +1,8 @@
-import { layoutPreparedText, buildCanvasFontString } from '../layout/textMeasure';
+import {
+	buildCanvasFontString,
+	getResponsiveTextCardPadding,
+	layoutPreparedText
+} from '../layout/textMeasure';
 import type { PreparedText } from '../layout/textMeasure';
 import type { LayoutBlock, LayoutResult } from '../layout/types';
 
@@ -23,11 +27,13 @@ interface CardGeometryState {
 	name: string;
 	dimensions: string;
 	badge: string;
+	textPadding: string;
 }
 
 interface DomCardNodes {
 	article: HTMLElement;
 	badge: HTMLSpanElement;
+	content: HTMLDivElement | null;
 	sections: TextSectionNodes[];
 	nameLabel?: HTMLSpanElement;
 	dimensionsLabel?: HTMLSpanElement;
@@ -116,9 +122,10 @@ export class LayoutDomRenderer {
 
 		const sections: TextSectionNodes[] = [];
 		const textCard = block.element.textCard;
+		let content: HTMLDivElement | null = null;
 		if (textCard) {
 			article.classList.add('dom-card--text');
-			const content = document.createElement('div');
+			content = document.createElement('div');
 			content.className = 'dom-text-content';
 			content.style.padding = `${textCard.paddingY}px ${textCard.paddingX}px`;
 			content.style.gap = `${textCard.blockGap}px`;
@@ -154,6 +161,7 @@ export class LayoutDomRenderer {
 			const card: DomCardNodes = {
 				article,
 				badge,
+				content: null,
 				sections,
 				nameLabel,
 				dimensionsLabel,
@@ -165,7 +173,8 @@ export class LayoutDomRenderer {
 					backgroundColor: '',
 					name: '',
 					dimensions: '',
-					badge: ''
+					badge: '',
+					textPadding: ''
 				}
 			};
 			this.cards.set(block.id, card);
@@ -176,6 +185,7 @@ export class LayoutDomRenderer {
 		const card: DomCardNodes = {
 			article,
 			badge,
+			content,
 			sections,
 			geometry: {
 				transform: '',
@@ -185,7 +195,8 @@ export class LayoutDomRenderer {
 				backgroundColor: '',
 				name: '',
 				dimensions: '',
-				badge: ''
+				badge: '',
+				textPadding: ''
 			}
 		};
 		this.cards.set(block.id, card);
@@ -243,9 +254,20 @@ export class LayoutDomRenderer {
 		}
 
 		if (block.element.textCard) {
+			const responsivePadding = getResponsiveTextCardPadding(
+				block.element.textCard,
+				block.width
+			);
+			const textPadding =
+				`${responsivePadding.paddingY}px ${responsivePadding.paddingX}px`;
+			if (card.content && geometry.textPadding !== textPadding) {
+				card.content.style.padding = textPadding;
+				geometry.textPadding = textPadding;
+			}
+			card.badge.hidden = block.width < 60;
 			const innerWidth = Math.max(
-				32,
-				block.width - block.element.textCard.paddingX * 2
+				1,
+				block.width - responsivePadding.paddingX * 2
 			);
 			for (const section of card.sections) {
 				this.updateTextSection(section, innerWidth);

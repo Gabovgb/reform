@@ -48,6 +48,11 @@ export interface PreparedTextCard {
 	blockGap: number;
 }
 
+export interface ResponsiveTextCardPadding {
+	paddingX: number;
+	paddingY: number;
+}
+
 export interface TextCardSpec {
 	id: number;
 	name: string;
@@ -66,6 +71,26 @@ export interface TextCardSpec {
 	metaOptions?: TextMeasureOptions;
 }
 
+export function getResponsiveTextCardPadding(
+	textCard: Pick<PreparedTextCard, 'paddingX' | 'paddingY'>,
+	width: number
+): ResponsiveTextCardPadding {
+	if (!Number.isFinite(width) || width < 0) {
+		throw new RangeError('el ancho de la tarjeta debe ser finito y no negativo');
+	}
+
+	const scale = Math.min(1, width / 200);
+	const scalePadding = (padding: number): number =>
+		padding === 0
+			? 0
+			: Math.max(Math.min(2, padding), padding * scale);
+
+	return {
+		paddingX: scalePadding(textCard.paddingX),
+		paddingY: scalePadding(textCard.paddingY)
+	};
+}
+
 const NARROW_GLYPHS = new Set(['i', 'l', '1', '!', '|', '.', ',', ':', ';', '\'']);
 const WIDE_GLYPHS = new Set(['W', 'M', '@', '%']);
 const MARKS: readonly [number, number][] = [
@@ -75,6 +100,13 @@ const MARKS: readonly [number, number][] = [
 	[0x20d0, 0x20ff],
 	[0xfe20, 0xfe2f]
 ];
+
+function splitGraphemes(text: string): string[] {
+	return Array.from(
+		new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text),
+		({ segment }) => segment
+	);
+}
 
 function isInRanges(codePoint: number, ranges: readonly [number, number][]): boolean {
 	return ranges.some(([start, end]) => codePoint >= start && codePoint <= end);
@@ -208,7 +240,7 @@ export function prepareText(
 	};
 
 	const normalizedText = text.replace(/\r\n?/gu, '\n');
-	for (const character of normalizedText) {
+	for (const character of splitGraphemes(normalizedText)) {
 		if (character === '\n') {
 			flushSegment();
 			segments.push(Object.freeze({
@@ -383,13 +415,17 @@ export function createTextCardElement(spec: TextCardSpec): LayoutElement {
 		minHeight,
 		textCard,
 		measureHeight: (width: number): number => {
-			const innerWidth = Math.max(32, width - paddingX * 2);
+			const responsivePadding = getResponsiveTextCardPadding(textCard, width);
+			const innerWidth = Math.max(1, width - responsivePadding.paddingX * 2);
 			const blocksHeight = preparedBlocks.reduce(
 				(sum, prepared) => sum + contentHeight(prepared, innerWidth),
 				0
 			);
 			const gapsHeight = blockGap * Math.max(0, preparedBlocks.length - 1);
-			return Math.max(minHeight, paddingY * 2 + blocksHeight + gapsHeight);
+			return Math.max(
+				minHeight,
+				responsivePadding.paddingY * 2 + blocksHeight + gapsHeight
+			);
 		}
 	};
 }

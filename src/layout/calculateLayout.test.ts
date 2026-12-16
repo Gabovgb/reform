@@ -246,6 +246,43 @@ describe('calculateLayout global invariants', () => {
 		}
 	});
 
+	it.each(layoutPresets)(
+		'$nombre stays within bounds at narrow widths for every strategy',
+		(preset) => {
+			const widths = [24, 80, 120, 160, 200, 240, 280, 319];
+			const paddings = [0, 16, 24, 32];
+			const elements = preset.createElements();
+
+			for (const width of widths) {
+				for (const padding of paddings) {
+					const effectivePadding = Math.min(
+						padding,
+						Math.max(0, (width - 1) / 2)
+					);
+					for (const mode of modes) {
+						const options = { mode, gap: 10, padding };
+						const result = calculateLayout(width, elements, options);
+
+						expect(() => validateLayoutResult(
+							width,
+							elements,
+							options,
+							result
+						)).not.toThrow();
+						for (const block of result.blocks) {
+							expect(block.x).toBeGreaterThanOrEqual(
+								effectivePadding - 0.0001
+							);
+							expect(block.x + block.width).toBeLessThanOrEqual(
+								width - effectivePadding + 0.0001
+							);
+						}
+					}
+				}
+			}
+		}
+	);
+
 	it('matches one-column stacking in mobile width', () => {
 		const elements = [
 			element(1, { minWidth: 210, areaMin: 26000 }),

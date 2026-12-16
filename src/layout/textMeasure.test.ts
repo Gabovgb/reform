@@ -4,6 +4,7 @@ import { calculateLayout, validateLayoutResult } from './calculateLayout';
 import {
 	buildCanvasFontString,
 	createTextCardElement,
+	getResponsiveTextCardPadding,
 	layoutPreparedText,
 	prepareText
 } from './textMeasure';
@@ -158,6 +159,24 @@ describe('pure text measurement', () => {
 		}
 	});
 
+	it('breaks long tokens at grapheme boundaries within the available width', () => {
+		const prepared = prepareText('ABCDEFGHIJ cafe\u0301XYZ', {
+			fontSize: 10,
+			lineHeight: 12,
+			measureTextWidth: (text) =>
+				Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text))
+					.length * 5
+		});
+		const layout = layoutPreparedText(prepared, 15);
+
+		expect(layout.lines).toEqual(['ABC', 'DEF', 'GHI', 'J', 'caf', 'e\u0301XY', 'Z']);
+		expect(layout.lines.every((line) =>
+			Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(line))
+				.length * 5 <= 15
+		)).toBe(true);
+		expect(layout.lines.join('')).toContain('cafe\u0301XYZ');
+	});
+
 	it('derives a safe card minimum width and respects minHeight', () => {
 		const card = createCard();
 		expect(card.minWidth).toBeGreaterThanOrEqual(
@@ -167,6 +186,32 @@ describe('pure text measurement', () => {
 			) + (card.textCard?.paddingX ?? 0) * 2
 		);
 		expect(card.measureHeight?.(400) ?? 0).toBeGreaterThanOrEqual(180);
+	});
+
+	it('keeps editorial-feed text measurable and wrapped at 50px', () => {
+		const preset = layoutPresets.find((candidate) => candidate.id === 'editorial-feed');
+		if (!preset) {
+			throw new Error('falta el preset editorial-feed');
+		}
+
+		for (const element of preset.createElements()) {
+			const card = element.textCard;
+			if (!card || !element.measureHeight) {
+				throw new Error(`la tarjeta textual ${element.name} no está preparada`);
+			}
+			const padding = getResponsiveTextCardPadding(card, 50);
+			const innerWidth = Math.max(1, 50 - padding.paddingX * 2);
+			const measuredHeight = element.measureHeight(50);
+			const bodyLayout = layoutPreparedText(card.body, innerWidth);
+
+			expect(Number.isFinite(measuredHeight)).toBe(true);
+			expect(measuredHeight).toBeGreaterThan(0);
+			expect(padding.paddingX).toBeLessThan(card.paddingX);
+			expect(bodyLayout.lineCount).toBeGreaterThan(1);
+			expect(bodyLayout.lines.join('').replace(/\s/gu, '')).toContain(
+				card.body.segments[0]?.text ?? ''
+			);
+		}
 	});
 
 	it('keeps editorial-feed geometrically valid in every strategy and viewport', () => {
@@ -183,6 +228,51 @@ describe('pure text measurement', () => {
 				const result = calculateLayout(width, elements, options);
 				expect(() => validateLayoutResult(width, elements, options, result)).not.toThrow();
 			}
+		}
+	});
+
+	it('keeps editorial-feed inside narrow viewports in every strategy', () => {
+		const preset = layoutPresets.find((candidate) => candidate.id === 'editorial-feed');
+		if (!preset) {
+			throw new Error('falta el preset editorial-feed');
+		}
+
+		for (const width of [220, 260]) {
+			for (const mode of modes) {
+				const elements = preset.createElements();
+				const options = { mode, gap: 3, padding: 12 };
+				const result = calculateLayout(width, elements, options);
+
+				expect(() => validateLayoutResult(width, elements, options, result)).not.toThrow();
+				for (const block of result.blocks) {
+					expect(block.x + block.width).toBeLessThanOrEqual(width - options.padding + 0.0001);
+				}
+			}
+		}
+	});
+
+	it('measures a single undersized column at its exact usable width', () => {
+		const usableWidth = 196;
+		for (const mode of modes) {
+			const measuredWidths: number[] = [];
+			const element: LayoutElement = {
+				id: 1,
+				name: 'Bloque ancho',
+				minWidth: 400,
+				color: '#000',
+				measureHeight: (width) => {
+					measuredWidths.push(width);
+					return 100;
+				}
+			};
+			const result = calculateLayout(220, [element], {
+				mode,
+				gap: 3,
+				padding: 12
+			});
+
+			expect(result.blocks[0].width).toBe(usableWidth);
+			expect(measuredWidths).toContain(usableWidth);
 		}
 	});
 
