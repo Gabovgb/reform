@@ -75,14 +75,17 @@ function calculateFlexWrapLayout(
 		const minWidths = row.map((element) => Math.min(element.minWidth, distributableWidth));
 		const minWidthTotal = minWidths.reduce((sum, width) => sum + width, 0);
 		const extraWidth = Math.max(0, distributableWidth - minWidthTotal);
-		const extraWidths = distributeIntegers(
-			extraWidth,
-			row.map(() => 1)
-		);
+		const extraWidths = Number.isInteger(extraWidth)
+			? distributeIntegers(extraWidth, row.map(() => 1))
+			: row.map(() => extraWidth / row.length);
+		let assignedWidth = 0;
 		let cursorX = padding;
 
 		const measuredElements = row.map((element, index) => {
-			const width = minWidths[index] + extraWidths[index];
+			const width = index === row.length - 1
+				? distributableWidth - assignedWidth
+				: minWidths[index] + extraWidths[index];
+			assignedWidth += width;
 			return { element, width, measuredHeight: measureHeight(element, width) };
 		});
 		const rowHeight = Math.max(...measuredElements.map(({ measuredHeight }) => measuredHeight));

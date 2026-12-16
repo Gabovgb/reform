@@ -6,114 +6,194 @@
 		<title>ReForm — Experimento de layout adaptativo</title>
 	</head>
 	<body>
-		<header>
-			<div>
-				<h1>Experimentos de layout adaptativo</h1>
-				<p class="info">Elige una estrategia. Si el contenido supera la altura visible, usa scroll.</p>
-			</div>
-			<div class="controles">
-				<label class="info" for="layout-mode">Estrategia</label>
-				<select id="layout-mode">
-					<option value="masonry" selected>Masonry</option>
-					<option value="flex-wrap">Flex Wrap</option>
-					<option value="justified-row">Justified Row</option>
-					<option value="bento">Bento</option>
-					<option value="intrinsic-grid">Intrinsic Grid</option>
-					<option value="switcher">Switcher</option>
-					<option value="asymmetric-split">Asymmetric Split</option>
-					<option value="cluster">Cluster</option>
-				</select>
-				<label class="info" for="preset-mode">Escenario</label>
-				<select id="preset-mode">
-					<option value="dashboard" selected>Dashboard analítico</option>
-					<option value="pinterest-gallery">Galería tipo Pinterest</option>
-					<option value="landing-page">Landing promocional</option>
-				</select>
-				<div class="control-gap">
-					<label for="gap-control">Gap</label>
-					<input id="gap-control" type="range" min="0" max="32" step="1" value="3" />
-					<output id="gap-value" for="gap-control">3 px</output>
-				</div>
-				<button id="btn-desktop" type="button">Escritorio (1000x560)</button>
-				<button id="btn-tablet" type="button">Tablet (620x520)</button>
-				<button id="btn-mobile" type="button">Móvil (360x520)</button>
-				<button id="btn-add" type="button">+ Añadir elemento</button>
-				<button id="btn-remove" type="button">- Quitar último</button>
-			</div>
-		</header>
+		<main id="stage-wrapper" aria-label="Vista de layout a pantalla completa">
+			<canvas id="lienzo" aria-label="Vista previa del layout"></canvas>
+			<div id="dom-renderer" class="dom-renderer" aria-label="Vista previa del layout con nodos DOM" hidden></div>
+		</main>
 
-		<section class="comparativa" aria-label="Comparativa de estrategias de layout">
-			<div class="comparativa-header">
-				<h2>Comparativa de estrategias</h2>
-				<p id="preset-description" class="info" aria-live="polite">
+		<button
+			id="toolbar-toggle"
+			class="debug-pill"
+			type="button"
+			aria-expanded="false"
+			aria-controls="debug-inspector"
+			aria-keyshortcuts="Alt+D"
+		>
+			<span class="debug-brand"><span class="debug-brand-mark" aria-hidden="true">R</span>ReForm</span>
+			<span class="debug-summary-divider" aria-hidden="true"></span>
+			<span id="toolbar-summary" class="debug-summary">Cargando laboratorio…</span>
+			<kbd class="debug-shortcut">Alt+D</kbd>
+		</button>
+
+		<aside id="debug-inspector" class="debug-inspector" aria-label="Inspector de layout" hidden>
+			<div class="inspector-heading">
+				<div>
+					<p class="eyebrow">REFORM / DEBUG</p>
+					<h1>Inspector de layout</h1>
+				</div>
+				<button id="close-inspector" class="icon-button" type="button" aria-label="Cerrar inspector">×</button>
+			</div>
+
+			<section class="inspector-section" aria-labelledby="simulation-heading">
+				<h2 id="simulation-heading">Simulación</h2>
+				<div class="field-grid">
+					<label class="field field-wide" for="preset-mode">
+						<span>Preset</span>
+						<select id="preset-mode">
+							<option value="dashboard" selected>Dashboard analítico</option>
+							<option value="pinterest-gallery">Galería tipo Pinterest</option>
+							<option value="landing-page">Landing promocional</option>
+							<option value="editorial-feed">Feed editorial (experimental)</option>
+						</select>
+					</label>
+					<label id="text-measurement-control" class="field field-wide measurement-source" for="text-measurement-mode" hidden>
+						<span>Medición tipográfica</span>
+						<select id="text-measurement-mode">
+							<option value="estimated" selected>Estimado (puro)</option>
+							<option value="canvas-real">Canvas real (OffscreenCanvas)</option>
+						</select>
+						<small>La medición se congela al preparar las tarjetas.</small>
+					</label>
+					<label class="field field-wide" for="render-backend">
+						<span>Renderizador</span>
+						<select id="render-backend">
+							<option value="canvas" selected>Canvas</option>
+							<option value="dom">DOM real</option>
+						</select>
+					</label>
+					<label class="field field-wide" for="layout-mode">
+						<span>Estrategia</span>
+						<select id="layout-mode">
+							<option value="masonry" selected>Masonry</option>
+							<option value="flex-wrap">Flex Wrap</option>
+							<option value="justified-row">Justified Row</option>
+							<option value="bento">Bento</option>
+							<option value="intrinsic-grid">Intrinsic Grid</option>
+							<option value="switcher">Switcher</option>
+							<option value="asymmetric-split">Asymmetric Split</option>
+							<option value="cluster">Cluster</option>
+						</select>
+					</label>
+				</div>
+
+				<label class="switch-row" for="window-width-control">
+					<span>
+						<strong>Ancho de ventana</strong>
+						<small>Usar el ancho real del viewport</small>
+					</span>
+					<input id="window-width-control" type="checkbox" checked />
+				</label>
+
+				<label class="range-field" for="width-control">
+					<span class="range-heading"><span>Ancho simulado</span><output id="width-value" for="width-control">1000 px</output></span>
+					<input id="width-control" type="range" min="320" max="1600" step="10" value="1000" disabled />
+				</label>
+
+				<label class="range-field" for="gap-control">
+					<span class="range-heading"><span>Gap</span><output id="gap-value" for="gap-control">3 px</output></span>
+					<input id="gap-control" type="range" min="0" max="32" step="1" value="3" />
+				</label>
+
+				<label class="range-field" for="padding-control">
+					<span class="range-heading"><span>Padding</span><output id="padding-value" for="padding-control">12 px</output></span>
+					<input id="padding-control" type="range" min="0" max="48" step="1" value="12" />
+				</label>
+
+				<div class="element-actions">
+					<button id="btn-add" type="button">+ Añadir elemento</button>
+					<button id="btn-remove" type="button">− Quitar último</button>
+				</div>
+			</section>
+
+			<section class="inspector-section" aria-labelledby="metrics-heading">
+				<div class="section-heading">
+					<h2 id="metrics-heading">Métricas en vivo</h2>
+					<span id="layout-status" class="status-chip">Calculando…</span>
+				</div>
+				<p id="preset-description" class="preset-description" aria-live="polite">
 					KPIs, una gráfica y una tabla de registros.
 				</p>
-				<p>Ocupación incluye los espacios de separación (gap).</p>
-				<p id="layout-status" class="info">Calculando layout...</p>
-			</div>
-			<div class="metricas-grid">
-				<article class="metrica-estrategia" data-layout-metrics="masonry">
-					<h3>Masonry</h3>
-					<p class="metrica-linea"><span>Altura total</span><strong data-metric="contentHeight">—</strong></p>
-					<p class="metrica-linea"><span>Ocupación</span><strong data-metric="fillRatio">—</strong></p>
-					<p class="metrica-linea"><span>Exceso por estirar</span><strong data-metric="stretchOverhead">—</strong></p>
-					<p class="metrica-linea"><span>Δ media de centros</span><strong data-metric="displacement">—</strong></p>
-				</article>
-				<article class="metrica-estrategia" data-layout-metrics="flex-wrap">
-					<h3>Flex Wrap</h3>
-					<p class="metrica-linea"><span>Altura total</span><strong data-metric="contentHeight">—</strong></p>
-					<p class="metrica-linea"><span>Ocupación</span><strong data-metric="fillRatio">—</strong></p>
-					<p class="metrica-linea"><span>Exceso por estirar</span><strong data-metric="stretchOverhead">—</strong></p>
-					<p class="metrica-linea"><span>Δ media de centros</span><strong data-metric="displacement">—</strong></p>
-				</article>
-				<article class="metrica-estrategia" data-layout-metrics="justified-row">
-					<h3>Justified Row</h3>
-					<p class="metrica-linea"><span>Altura total</span><strong data-metric="contentHeight">—</strong></p>
-					<p class="metrica-linea"><span>Ocupación</span><strong data-metric="fillRatio">—</strong></p>
-					<p class="metrica-linea"><span>Exceso por estirar</span><strong data-metric="stretchOverhead">—</strong></p>
-					<p class="metrica-linea"><span>Δ media de centros</span><strong data-metric="displacement">—</strong></p>
-				</article>
-				<article class="metrica-estrategia" data-layout-metrics="bento">
-					<h3>Bento</h3>
-					<p class="metrica-linea"><span>Altura total</span><strong data-metric="contentHeight">—</strong></p>
-					<p class="metrica-linea"><span>Ocupación</span><strong data-metric="fillRatio">—</strong></p>
-					<p class="metrica-linea"><span>Exceso por estirar</span><strong data-metric="stretchOverhead">—</strong></p>
-					<p class="metrica-linea"><span>Δ media de centros</span><strong data-metric="displacement">—</strong></p>
-				</article>
-				<article class="metrica-estrategia" data-layout-metrics="intrinsic-grid">
-					<h3>Intrinsic Grid</h3>
-					<p class="metrica-linea"><span>Altura total</span><strong data-metric="contentHeight">—</strong></p>
-					<p class="metrica-linea"><span>Ocupación</span><strong data-metric="fillRatio">—</strong></p>
-					<p class="metrica-linea"><span>Exceso por estirar</span><strong data-metric="stretchOverhead">—</strong></p>
-					<p class="metrica-linea"><span>Δ media de centros</span><strong data-metric="displacement">—</strong></p>
-				</article>
-				<article class="metrica-estrategia" data-layout-metrics="switcher">
-					<h3>Switcher</h3>
-					<p class="metrica-linea"><span>Altura total</span><strong data-metric="contentHeight">—</strong></p>
-					<p class="metrica-linea"><span>Ocupación</span><strong data-metric="fillRatio">—</strong></p>
-					<p class="metrica-linea"><span>Exceso por estirar</span><strong data-metric="stretchOverhead">—</strong></p>
-					<p class="metrica-linea"><span>Δ media de centros</span><strong data-metric="displacement">—</strong></p>
-				</article>
-				<article class="metrica-estrategia" data-layout-metrics="asymmetric-split">
-					<h3>Asymmetric Split</h3>
-					<p class="metrica-linea"><span>Altura total</span><strong data-metric="contentHeight">—</strong></p>
-					<p class="metrica-linea"><span>Ocupación</span><strong data-metric="fillRatio">—</strong></p>
-					<p class="metrica-linea"><span>Exceso por estirar</span><strong data-metric="stretchOverhead">—</strong></p>
-					<p class="metrica-linea"><span>Δ media de centros</span><strong data-metric="displacement">—</strong></p>
-				</article>
-				<article class="metrica-estrategia" data-layout-metrics="cluster">
-					<h3>Cluster</h3>
-					<p class="metrica-linea"><span>Altura total</span><strong data-metric="contentHeight">—</strong></p>
-					<p class="metrica-linea"><span>Ocupación</span><strong data-metric="fillRatio">—</strong></p>
-					<p class="metrica-linea"><span>Exceso por estirar</span><strong data-metric="stretchOverhead">—</strong></p>
-					<p class="metrica-linea"><span>Δ media de centros</span><strong data-metric="displacement">—</strong></p>
-				</article>
-			</div>
-		</section>
+				<div class="selected-metrics" aria-live="polite">
+					<p><span>Altura total</span><strong id="metric-content-height">—</strong></p>
+					<p><span>Fill ratio</span><strong id="metric-fill-ratio">—</strong></p>
+					<p><span>Stretch overhead</span><strong id="metric-stretch-overhead">—</strong></p>
+					<p><span>Desplazamiento medio</span><strong id="metric-displacement">—</strong></p>
+					<p><span>Tiempo de cálculo</span><strong id="metric-execution-time">—</strong></p>
+				</div>
 
-		<main id="stage-wrapper">
-			<canvas id="lienzo" aria-label="Vista previa del layout"></canvas>
-		</main>
+				<details class="comparison-details">
+					<summary>Comparativa de las 8 estrategias</summary>
+					<p class="comparison-note">La métrica seleccionada se resalta. El tiempo es por cálculo.</p>
+					<div class="metricas-grid">
+						<article class="metrica-estrategia" data-layout-metrics="masonry">
+							<h3>Masonry</h3>
+							<p class="metrica-linea"><span>Altura</span><strong data-metric="contentHeight">—</strong></p>
+							<p class="metrica-linea"><span>Fill ratio</span><strong data-metric="fillRatio">—</strong></p>
+							<p class="metrica-linea"><span>Stretch</span><strong data-metric="stretchOverhead">—</strong></p>
+							<p class="metrica-linea"><span>Δ centros</span><strong data-metric="displacement">—</strong></p>
+							<p class="metrica-linea"><span>Tiempo</span><strong data-metric="executionTimeMs">—</strong></p>
+						</article>
+						<article class="metrica-estrategia" data-layout-metrics="flex-wrap">
+							<h3>Flex Wrap</h3>
+							<p class="metrica-linea"><span>Altura</span><strong data-metric="contentHeight">—</strong></p>
+							<p class="metrica-linea"><span>Fill ratio</span><strong data-metric="fillRatio">—</strong></p>
+							<p class="metrica-linea"><span>Stretch</span><strong data-metric="stretchOverhead">—</strong></p>
+							<p class="metrica-linea"><span>Δ centros</span><strong data-metric="displacement">—</strong></p>
+							<p class="metrica-linea"><span>Tiempo</span><strong data-metric="executionTimeMs">—</strong></p>
+						</article>
+						<article class="metrica-estrategia" data-layout-metrics="justified-row">
+							<h3>Justified Row</h3>
+							<p class="metrica-linea"><span>Altura</span><strong data-metric="contentHeight">—</strong></p>
+							<p class="metrica-linea"><span>Fill ratio</span><strong data-metric="fillRatio">—</strong></p>
+							<p class="metrica-linea"><span>Stretch</span><strong data-metric="stretchOverhead">—</strong></p>
+							<p class="metrica-linea"><span>Δ centros</span><strong data-metric="displacement">—</strong></p>
+							<p class="metrica-linea"><span>Tiempo</span><strong data-metric="executionTimeMs">—</strong></p>
+						</article>
+						<article class="metrica-estrategia" data-layout-metrics="bento">
+							<h3>Bento</h3>
+							<p class="metrica-linea"><span>Altura</span><strong data-metric="contentHeight">—</strong></p>
+							<p class="metrica-linea"><span>Fill ratio</span><strong data-metric="fillRatio">—</strong></p>
+							<p class="metrica-linea"><span>Stretch</span><strong data-metric="stretchOverhead">—</strong></p>
+							<p class="metrica-linea"><span>Δ centros</span><strong data-metric="displacement">—</strong></p>
+							<p class="metrica-linea"><span>Tiempo</span><strong data-metric="executionTimeMs">—</strong></p>
+						</article>
+						<article class="metrica-estrategia" data-layout-metrics="intrinsic-grid">
+							<h3>Intrinsic Grid</h3>
+							<p class="metrica-linea"><span>Altura</span><strong data-metric="contentHeight">—</strong></p>
+							<p class="metrica-linea"><span>Fill ratio</span><strong data-metric="fillRatio">—</strong></p>
+							<p class="metrica-linea"><span>Stretch</span><strong data-metric="stretchOverhead">—</strong></p>
+							<p class="metrica-linea"><span>Δ centros</span><strong data-metric="displacement">—</strong></p>
+							<p class="metrica-linea"><span>Tiempo</span><strong data-metric="executionTimeMs">—</strong></p>
+						</article>
+						<article class="metrica-estrategia" data-layout-metrics="switcher">
+							<h3>Switcher</h3>
+							<p class="metrica-linea"><span>Altura</span><strong data-metric="contentHeight">—</strong></p>
+							<p class="metrica-linea"><span>Fill ratio</span><strong data-metric="fillRatio">—</strong></p>
+							<p class="metrica-linea"><span>Stretch</span><strong data-metric="stretchOverhead">—</strong></p>
+							<p class="metrica-linea"><span>Δ centros</span><strong data-metric="displacement">—</strong></p>
+							<p class="metrica-linea"><span>Tiempo</span><strong data-metric="executionTimeMs">—</strong></p>
+						</article>
+						<article class="metrica-estrategia" data-layout-metrics="asymmetric-split">
+							<h3>Asymmetric Split</h3>
+							<p class="metrica-linea"><span>Altura</span><strong data-metric="contentHeight">—</strong></p>
+							<p class="metrica-linea"><span>Fill ratio</span><strong data-metric="fillRatio">—</strong></p>
+							<p class="metrica-linea"><span>Stretch</span><strong data-metric="stretchOverhead">—</strong></p>
+							<p class="metrica-linea"><span>Δ centros</span><strong data-metric="displacement">—</strong></p>
+							<p class="metrica-linea"><span>Tiempo</span><strong data-metric="executionTimeMs">—</strong></p>
+						</article>
+						<article class="metrica-estrategia" data-layout-metrics="cluster">
+							<h3>Cluster</h3>
+							<p class="metrica-linea"><span>Altura</span><strong data-metric="contentHeight">—</strong></p>
+							<p class="metrica-linea"><span>Fill ratio</span><strong data-metric="fillRatio">—</strong></p>
+							<p class="metrica-linea"><span>Stretch</span><strong data-metric="stretchOverhead">—</strong></p>
+							<p class="metrica-linea"><span>Δ centros</span><strong data-metric="displacement">—</strong></p>
+							<p class="metrica-linea"><span>Tiempo</span><strong data-metric="executionTimeMs">—</strong></p>
+						</article>
+					</div>
+				</details>
+			</section>
+			<p class="inspector-hint">Alt+D abre o cierra · Esc cierra</p>
+		</aside>
 
 		<script type="module" src="/src/main.ts"></script>
 	</body>

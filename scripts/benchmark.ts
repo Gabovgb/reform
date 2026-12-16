@@ -36,6 +36,43 @@ const STRATEGIES = {
 } satisfies Record<LayoutMode, LayoutMode>;
 
 const strategyModes = Object.values(STRATEGIES);
+const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const baselinePath = resolve(repositoryRoot, 'benchmarks/baseline.json');
+
+function parseOutputArgument(args: string[]): string | undefined {
+	let outputArgument: string | undefined;
+	for (let index = 0; index < args.length; index++) {
+		const argument = args[index];
+		if (argument === '--' && index === 0) {
+			continue;
+		}
+		if (argument !== '--out') {
+			throw new RangeError(`argumento de benchmark desconocido: ${argument}`);
+		}
+		if (outputArgument !== undefined) {
+			throw new RangeError('el argumento --out solo puede especificarse una vez');
+		}
+
+		const value = args[index + 1];
+		if (!value || value.startsWith('--')) {
+			throw new RangeError('el argumento --out requiere una ruta');
+		}
+		outputArgument = value;
+		index++;
+	}
+	return outputArgument;
+}
+
+const outputArgument = parseOutputArgument(process.argv.slice(2));
+const outputPath = outputArgument === undefined
+	? baselinePath
+	: resolve(repositoryRoot, outputArgument);
+if (outputArgument !== undefined && outputPath === baselinePath) {
+	throw new RangeError('--out no puede apuntar a benchmarks/baseline.json');
+}
+const benchmarkPresets = layoutPresets.filter((preset) =>
+	outputArgument !== undefined || !preset.experimental
+);
 
 interface BenchmarkResult {
 	preset: string;
@@ -106,7 +143,7 @@ function measureLayout(
 
 const results: BenchmarkResult[] = [];
 
-for (const preset of layoutPresets) {
+for (const preset of benchmarkPresets) {
 	const elements = preset.createElements();
 
 	for (const strategy of strategyModes) {
@@ -136,10 +173,6 @@ for (const preset of layoutPresets) {
 	}
 }
 
-const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const outputDirectory = resolve(repositoryRoot, 'benchmarks');
-const outputPath = resolve(outputDirectory, 'baseline.json');
-
 const report = {
 	generatedAt: new Date().toISOString(),
 	environment: {
@@ -157,7 +190,7 @@ const report = {
 	results
 };
 
-await mkdir(outputDirectory, { recursive: true });
+await mkdir(dirname(outputPath), { recursive: true });
 await writeFile(outputPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
 
 console.table(results.map((result) => ({

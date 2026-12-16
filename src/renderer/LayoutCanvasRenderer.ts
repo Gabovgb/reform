@@ -1,12 +1,20 @@
 import type { LayoutBlock } from '../layout/types';
+import {
+	buildCanvasFontString,
+	layoutPreparedText
+} from '../layout/textMeasure';
+import type { PreparedText } from '../layout/textMeasure';
 
 interface CanvasFrame {
 	width: number;
 	height: number;
+	layoutWidth: number;
+	offsetX: number;
 	contentHeight: number;
 	scrollY: number;
 	gap: number;
 	blend: number;
+	showViewportBounds: boolean;
 }
 
 interface VisualBlock {
@@ -33,6 +41,17 @@ export class LayoutCanvasRenderer {
 	}
 
 	draw(blocks: LayoutBlock[], frame: CanvasFrame): void {
+		if (
+			!Number.isFinite(frame.width) ||
+			!Number.isFinite(frame.height) ||
+			!Number.isFinite(frame.layoutWidth) ||
+			frame.width <= 0 ||
+			frame.height <= 0 ||
+			frame.layoutWidth <= 0
+		) {
+			return;
+		}
+
 		const { context } = this;
 		context.clearRect(0, 0, frame.width, frame.height);
 		context.save();
@@ -46,12 +65,22 @@ export class LayoutCanvasRenderer {
 
 		context.restore();
 
+		if (frame.showViewportBounds) {
+			context.strokeStyle = 'rgba(125, 211, 252, 0.3)';
+			context.lineWidth = 1;
+			context.setLineDash([5, 6]);
+			context.strokeRect(
+				frame.offsetX + 0.5,
+				0.5,
+				Math.max(0, frame.layoutWidth - 1),
+				Math.max(0, frame.height - 1)
+			);
+			context.setLineDash([]);
+		}
+
 		if (frame.contentHeight > frame.height) {
 			this.drawScrollbar(frame);
 		}
-
-		context.fillStyle = '#38bdf8';
-		context.fillRect(frame.width - 14, frame.height - 14, 14, 14);
 	}
 
 	private getVisualBlock(block: LayoutBlock): VisualBlock {
@@ -91,6 +120,11 @@ export class LayoutCanvasRenderer {
 		context.fill();
 		context.stroke();
 
+		if (element.textCard) {
+			this.drawTextCard(block, visual);
+			return;
+		}
+
 		context.fillStyle = '#f8fafc';
 		context.font = 'bold 13px system-ui';
 		context.fillText(element.name, visual.x + 12, visual.y + 24);
@@ -117,6 +151,46 @@ export class LayoutCanvasRenderer {
 		}
 	}
 
+	private drawTextCard(block: LayoutBlock, visual: VisualBlock): void {
+		const { context } = this;
+		const textCard = block.element.textCard;
+		if (!textCard) {
+			return;
+		}
+
+		const innerWidth = Math.max(32, visual.width - textCard.paddingX * 2);
+		const innerX = visual.x + textCard.paddingX;
+		let cursorY = visual.y + textCard.paddingY;
+		const innerHeight = Math.max(0, visual.height - textCard.paddingY * 2);
+
+		context.save();
+		context.beginPath();
+		context.rect(innerX, cursorY, innerWidth, innerHeight);
+		context.clip();
+		context.textBaseline = 'top';
+
+		const drawPrepared = (
+			prepared: PreparedText,
+			color: string
+		): void => {
+			context.fillStyle = color;
+			context.font = buildCanvasFontString(prepared);
+			const layout = layoutPreparedText(prepared, innerWidth);
+			for (const line of layout.lines) {
+				context.fillText(line, innerX, cursorY);
+				cursorY += prepared.lineHeight;
+			}
+			cursorY += textCard.blockGap;
+		};
+
+		drawPrepared(textCard.title, '#f8fafc');
+		drawPrepared(textCard.body, '#cbd5e1');
+		if (textCard.meta) {
+			drawPrepared(textCard.meta, '#94a3b8');
+		}
+		context.restore();
+	}
+
 	private drawScrollbar(frame: CanvasFrame): void {
 		const barHeight = Math.max(
 			30,
@@ -125,7 +199,13 @@ export class LayoutCanvasRenderer {
 		const maxScrollY = frame.contentHeight - frame.height;
 		const barY = (frame.scrollY / maxScrollY) * (frame.height - barHeight);
 		this.context.fillStyle = 'rgba(56, 189, 248, 0.7)';
-		this.roundRect(frame.width - 8, barY + 2, 5, barHeight - 4, 3);
+		this.roundRect(
+			frame.offsetX + frame.layoutWidth - 8,
+			barY + 2,
+			5,
+			barHeight - 4,
+			3
+		);
 		this.context.fill();
 	}
 

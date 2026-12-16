@@ -157,9 +157,13 @@ Rust y WebAssembly podrían ser opciones si las mediciones justifican optimizar 
 
 ## Benchmark
 
-Ejecuta `pnpm benchmark` para medir las estrategias con todos los presets en desktop (1000 px), tablet (620 px) y móvil (360 px). El reporte JSON se genera en `benchmarks/baseline.json`; incluye altura, ocupación, estiramiento, desplazamiento entre viewports y tiempo promedio por cálculo.
+Ejecuta `pnpm benchmark` para medir las estrategias con los tres presets base en desktop (1000 px), tablet (620 px) y móvil (360 px). El reporte JSON de 72 combinaciones se genera en `benchmarks/baseline.json`; incluye altura, ocupación, estiramiento, desplazamiento entre viewports y tiempo promedio por cálculo. El preset editorial experimental se excluye de esta línea base.
+
+Para incluirlo sin alterar el baseline, ejecuta `pnpm benchmark -- --out benchmarks/text-content.json`. Una ruta relativa se resuelve desde la raíz del repositorio y no se permite apuntar `--out` al archivo oficial.
 
 El benchmark realiza 20 iteraciones de calentamiento y promedia 100 cálculos por combinación. Las métricas geométricas son reproducibles; el tiempo depende del entorno y se acompaña con la versión de Node y la plataforma para contextualizarlo. El script está incluido en el chequeo habitual con `pnpm exec tsc --noEmit`.
+
+La aplicación presenta el layout a pantalla completa. La Debug Toolbar flotante se abre o cierra con `Alt+D` y permite elegir preset y estrategia, alternar entre el ancho real de la ventana y uno simulado, ajustar `gap` y `padding`, y consultar métricas en vivo. El selector de renderizado permite comparar el canvas con tarjetas DOM reales, posicionadas exclusivamente con las coordenadas del solver y sin retroalimentar mediciones del DOM al layout.
 
 ---
 
@@ -168,11 +172,42 @@ El benchmark realiza 20 iteraciones de calentamiento y promedia 100 cálculos po
 *Las entradas se ordenan de la más reciente a la más antigua. El proceso es el producto (creo que eso es liberador).*
 ---
 
+## 2026-12-15 — Geometría base y contenido tipográfico
+
+Además de la línea base geométrica de `benchmarks/baseline.json` (72 combinaciones), evalué `editorial-feed`, un preset experimental con tarjetas de texto de longitudes distintas. En este preset, las alturas se calculan con el adaptador determinista de `src/layout/textMeasure.ts`, en lugar de derivarse de `areaMin / width`. El reporte experimental, `benchmarks/text-content.json`, incluye 24 combinaciones adicionales.
+
+### Comparativa en `editorial-feed`
+
+Valores para desktop (1000 px), tablet (620 px) y móvil (360 px). El desplazamiento medio compara los centros de las tarjetas entre los dos viewports indicados.
+
+| Estrategia | `contentHeight` (D / T / M) | `fillRatio` (D / T / M) | `stretchOverhead` (D / T / M) | Desplazamiento medio (D→T / T→M) |
+| :--- | :--- | :--- | :--- | :--- |
+| **Bento** | **716 / 1118 / 1816 px** | 0.795 / 0.813 / **0.987** | **0 / 0 / 0** | 241.7 / 511.2 px |
+| **Asymmetric Split** | 1267 / 1387 / 1849 px | **0.983 / 0.984 / 0.987** | 0.002 / 0.014 / 0.071 | 206.9 / 300.0 px |
+| **Switcher** | 1370 / 1470 / 1816 px | 0.982 / 0.983 / **0.987** | **0 / 0 / 0** | **196.1** / 215.6 px |
+| **Masonry** | 1597 / 1697 / 1873 px | 0.795 / 0.820 / 0.924 | **0 / 0 / 0** | **175.1 / 171.2 px** |
+| **Flex Wrap** | 1322 / 1974 / 2350 px | 0.530 / 0.482 / 0.710 | **0 / 0 / 0** | 406.4 / 259.9 px |
+| **Intrinsic Grid** | 1815 / 2040 / 2289 px | 0.642 / 0.864 / 0.924 | **1.000 / 0.864 / 0.289** | 451.2 / 312.8 px |
+| **Justified Row** | 2304 / 2077 / 1892 px | **0.287** / 0.505 / 0.894 | **0 / 0 / 0** | 433.5 / 237.0 px |
+| **Cluster** | 1642 / 2322 / 3389 px | 0.363 / 0.418 / 0.507 | **0 / 0 / 0** | 496.9 / 481.6 px |
+
+### Hallazgos de este preset
+
+1. **El tipo de contenido cambia el resultado de cada modelo.** En `pinterest-gallery`, con medios de relación de aspecto fija, Justified Row alcanza `fillRatio = 0.986` en desktop (`contentHeight = 1569 px`). En `editorial-feed`, baja a `0.287` y `2304 px` de altura. Al estimar las proporciones desde el tamaño base, las tarjetas breves reciben más ancho (hasta unos 563 px) y los artículos extensos menos (hasta unos 113 px), lo que aumenta sus líneas y su altura.
+2. **Bento resulta más compacto que Masonry en este feed, sin spans grandes.** Los `minWidth` de las tarjetas rondan los 91–133 px. Masonry calcula hasta 10 tracks de unos 95 px a partir del mínimo menor; las tarjetas que no caben en un track ocupan una fila completa. Bento usa cuatro tracks de 241.75 px y todas las tarjetas tienen `colSpan = 1`; las distribuye mediante `trackBottoms` y conserva sus alturas medidas. En desktop da `716 px` de altura y `stretchOverhead = 0`.
+3. **Igualar alturas de fila puede añadir bastante altura.** En Intrinsic Grid, `stretchOverhead = 1.000` en desktop significa que la altura añadida por igualación equivale a la suma de las alturas medidas; no es una medición directa de área vacía. En tablet el valor es `0.864`.
+4. **Compacidad y desplazamiento de centros son métricas distintas.** En estos viewports, Masonry tiene el menor desplazamiento medio de centros entre estrategias: `175.1 px` de desktop a tablet y `171.2 px` de tablet a móvil. Bento es más compacto en desktop y tablet, pero registra `511.2 px` al pasar de tablet a móvil. Esto describe el cambio geométrico entre esos tamaños, no una medida universal de continuidad perceptual.
+5. **El cálculo fue sub-milisegundo en esta ejecución.** El benchmark registró entre `0.135 ms` y `0.454 ms` por cálculo en Node.js; incluye el solver, la validación geométrica global y la medición de texto, sin acceso al DOM. El tiempo depende del entorno. El solver y Canvas comparten la política determinista aproximada de saltos de línea, no las métricas exactas de una fuente del navegador.
+
+En este experimento, los resultados reflejan las hipótesis de cada estrategia: las proporciones estimadas de Justified Row y las filas uniformes de Intrinsic Grid penalizan este contenido tipográfico variable; la retícula discreta de Bento aprovecha sus tracks y alturas intrínsecas para compactar el feed. Son hallazgos de este preset, no una clasificación general de algoritmos.
+
+---
+
 ## 2026-12-13 — ¿Traductor de intenciones?
 
 Originalmente planeé 3 estrategias, pero mientras divagaba y desarrollaba me fui dando cuenta de que tal vez este proyecto no está llevando el rumbo que esperaba. Me volví a preguntar: *¿el diseño es una intención humana por naturaleza?*
 
-Siguiendo este hilo de pensamiento y con mis 3 estrategias base, decidí investigar acerca de otras técnicas utilizadas comúnmente. Así fue como terminé con 8 estrategias bajo un mismo contrato determinista (y 72 pruebas unitarias validando que ninguna rompa las reglas):
+Siguiendo este hilo de pensamiento y con mis 3 estrategias base, decidí investigar acerca de otras técnicas utilizadas comúnmente. Así fue como terminé con 8 estrategias bajo un mismo contrato determinista, con pruebas geométricas para validar sus reglas:
 
 - **Masonry**
 - **Flex Wrap**
@@ -184,6 +219,8 @@ Siguiendo este hilo de pensamiento y con mis 3 estrategias base, decidí investi
 - **Cluster**
 
 En la implementación actual, **Masonry** asigna cada elemento a una sola columna corta; si su `minWidth` no cabe, ocupa una fila completa. **Bento** es la estrategia con spans: coloca rectángulos sobre tracks discretos usando el perfil de altura. **Flex Wrap** conserva alturas medidas y reparte por igual el ancho sobrante; **Justified Row** agrupa según una altura objetivo basada en las alturas intrínsecas de referencia y calcula anchos proporcionales a la relación de aspecto. Son modelos deterministas del laboratorio, no implementaciones universales de cada patrón.
+
+El preset experimental **Feed editorial** prepara el texto una vez y comparte la misma función de reflujo entre la altura del solver y las líneas dibujadas en Canvas. El modo predeterminado usa anchos aproximados por categoría, de forma determinista y sin DOM; el inspector permite compararlo con métricas reales de Canvas (`OffscreenCanvas`, con fallback a un canvas del documento). El solver sigue recibiendo solo anchos numéricos precalculados y no accede al DOM.
 
 Como conclusión por hoy, ReForm empieza a parecer una especie de biblioteca de motores de layout que permite combinar intenciones de diseño en una misma pantalla. Todavía no existe esa funcionalidad, y anticiparla ahora sería apresurado: falta probar cómo reaccionan las estrategias con objetos distintos.
 

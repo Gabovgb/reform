@@ -1,3 +1,5 @@
+import type { PreparedTextCard } from './textMeasure';
+
 export type LayoutMode =
 	| 'masonry'
 	| 'flex-wrap'
@@ -15,6 +17,7 @@ interface LayoutElementBase {
 	color: string;
 	isList?: boolean;
 	minHeight?: number;
+	textCard?: PreparedTextCard;
 }
 
 export type LayoutElement = LayoutElementBase & (
