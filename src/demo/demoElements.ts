@@ -1,5 +1,6 @@
 import type { LayoutElement } from '../layout/types';
 import { createTextCardElement } from '../layout/textMeasure';
+import { createProceduralMediaSvg } from './proceduralMedia';
 import type {
 	TextCardSpec,
 	TextWidthMeasurer
@@ -53,33 +54,6 @@ function createDashboardElements(): LayoutElement[] {
 			isList: true
 		}
 	];
-}
-
-function createPinterestGalleryElements(): LayoutElement[] {
-	const cards = [
-		{ name: 'Retrato editorial', minWidth: 180, heightRatio: 4 / 3, color: '#f472b6' },
-		{ name: 'Detalle de producto', minWidth: 190, heightRatio: 1, color: '#a78bfa' },
-		{ name: 'Paisaje panoramico', minWidth: 300, heightRatio: 9 / 16, color: '#38bdf8' },
-		{ name: 'Arquitectura', minWidth: 200, heightRatio: 4 / 3, color: '#fb7185' },
-		{ name: 'Coleccion destacada', minWidth: 320, heightRatio: 0.72, color: '#fbbf24' },
-		{ name: 'Objeto cotidiano', minWidth: 170, heightRatio: 1, color: '#34d399' },
-		{ name: 'Fotografia urbana', minWidth: 210, heightRatio: 9 / 16, color: '#818cf8' },
-		{ name: 'Composicion', minWidth: 190, heightRatio: 4 / 3, color: '#fb923c' },
-		{ name: 'Inspiracion de viaje', minWidth: 240, heightRatio: 1, color: '#2dd4bf' },
-		{ name: 'Espacio interior', minWidth: 220, heightRatio: 9 / 16, color: '#c084fc' },
-		{ name: 'Ilustracion', minWidth: 180, heightRatio: 4 / 3, color: '#f87171' },
-		{ name: 'Historia visual', minWidth: 300, heightRatio: 0.62, color: '#60a5fa' },
-		{ name: 'Producto artesanal', minWidth: 200, heightRatio: 1, color: '#4ade80' },
-		{ name: 'Naturaleza', minWidth: 190, heightRatio: 4 / 3, color: '#a3e635' }
-	];
-
-	return cards.map((card, index) => ({
-		id: index + 1,
-		name: card.name,
-		minWidth: card.minWidth,
-		measureHeight: (width: number) => Math.round(width * card.heightRatio),
-		color: card.color
-	}));
 }
 
 function createLandingPageElements(): LayoutElement[] {
@@ -246,18 +220,77 @@ function createEditorialFeedElements(
 	];
 }
 
+function createVisualMasonryElements(): LayoutElement[] {
+	const cards: Array<{
+		name: string;
+		aspectRatio: number;
+		color: string;
+		caption?: string;
+	}> = [
+		{ name: 'Luz entre montanas', aspectRatio: 0.68, color: '#38bdf8', caption: 'La luz cambia el paisaje antes de que cambie el dia.' },
+		{ name: 'Formas en calma', aspectRatio: 1, color: '#a78bfa', caption: 'Una composicion de lineas, color y equilibrio.' },
+		{ name: 'Costa abierta', aspectRatio: 1.75, color: '#34d399' },
+		{ name: 'Jardin geometrico', aspectRatio: 1.33, color: '#f472b6', caption: 'Patrones naturales vistos desde otro angulo.' },
+		{ name: 'Ventana azul', aspectRatio: 0.68, color: '#60a5fa' },
+		{ name: 'Objeto cotidiano', aspectRatio: 1, color: '#f59e0b', caption: 'Pequenos objetos, grandes historias.' },
+		{ name: 'Horizonte lento', aspectRatio: 1.75, color: '#2dd4bf' },
+		{ name: 'Arquitectura solar', aspectRatio: 1.33, color: '#fb7185', caption: 'La sombra dibuja una segunda estructura.' },
+		{ name: 'Retrato de invierno', aspectRatio: 0.68, color: '#818cf8' },
+		{ name: 'Circulo y materia', aspectRatio: 1, color: '#fb923c', caption: 'Texturas simples para una idea clara.' },
+		{ name: 'Campo distante', aspectRatio: 1.33, color: '#a3e635' },
+		{ name: 'Agua en movimiento', aspectRatio: 0.68, color: '#38bdf8', caption: 'El reflejo ordena lo que parece aleatorio.' },
+		{ name: 'Líneas paralelas', aspectRatio: 1, color: '#c084fc' },
+		{ name: 'Ultima luz', aspectRatio: 1.75, color: '#fbbf24', caption: 'Un cierre breve para esta galeria visual.' },
+		{ name: 'Composicion abierta', aspectRatio: 1.33, color: '#4ade80' },
+		{ name: 'Piedra y cielo', aspectRatio: 0.68, color: '#f87171', caption: 'Capas de color en un espacio reducido.' }
+	];
+
+	return cards.map((card, index) => {
+		const media = {
+			aspectRatio: card.aspectRatio,
+			src: createProceduralMediaSvg({
+				aspectRatio: card.aspectRatio,
+				label: card.name,
+				seed: index,
+				placeholderColor: card.color
+			}),
+			alt: `Ilustracion procedural: ${card.name}`,
+			placeholderColor: card.color
+		};
+		const caption = card.caption
+			? createTextCardElement({
+				id: index + 1,
+				name: card.name,
+				color: card.color,
+				title: card.name,
+				body: card.caption,
+				paddingX: 10,
+				paddingY: 9,
+				blockGap: 4
+			})
+			: undefined;
+		const minWidth = Math.max(180, caption?.minWidth ?? 0);
+
+		return {
+			id: index + 1,
+			name: card.name,
+			minWidth,
+			color: card.color,
+			media,
+			...(caption?.textCard ? { textCard: caption.textCard } : {}),
+			measureHeight: (width: number): number =>
+				Math.round(width / media.aspectRatio) +
+				(caption?.measureHeight?.(width) ?? 0)
+		};
+	});
+}
+
 export const layoutPresets: LayoutPreset[] = [
 	{
 		id: 'dashboard',
 		nombre: 'Dashboard analitico',
 		descripcion: 'KPIs, una grafica y una tabla de registros.',
 		createElements: createDashboardElements
-	},
-	{
-		id: 'pinterest-gallery',
-		nombre: 'Galeria tipo Pinterest',
-		descripcion: 'Catorce tarjetas con relaciones de aspecto y anchos variados.',
-		createElements: createPinterestGalleryElements
 	},
 	{
 		id: 'landing-page',
@@ -270,6 +303,13 @@ export const layoutPresets: LayoutPreset[] = [
 		nombre: 'Feed editorial',
 		descripcion: 'Tarjetas de texto breves, medianas y extensas para observar el reflujo.',
 		createElements: createEditorialFeedElements,
+		experimental: true
+	},
+	{
+		id: 'visual-masonry',
+		nombre: 'Galería visual (Imágenes + Texto)',
+		descripcion: 'Ilustraciones SVG locales con proporciones variadas y pies de texto opcionales.',
+		createElements: createVisualMasonryElements,
 		experimental: true
 	}
 ];

@@ -28,12 +28,16 @@ interface CardGeometryState {
 	dimensions: string;
 	badge: string;
 	textPadding: string;
+	mediaHeight: string;
+	captionTop: string;
 }
 
 interface DomCardNodes {
 	article: HTMLElement;
 	badge: HTMLSpanElement;
 	content: HTMLDivElement | null;
+	mediaFrame: HTMLDivElement | null;
+	image: HTMLImageElement | null;
 	sections: TextSectionNodes[];
 	nameLabel?: HTMLSpanElement;
 	dimensionsLabel?: HTMLSpanElement;
@@ -121,6 +125,20 @@ export class LayoutDomRenderer {
 		article.append(badge);
 
 		const sections: TextSectionNodes[] = [];
+		let mediaFrame: HTMLDivElement | null = null;
+		let image: HTMLImageElement | null = null;
+		if (block.element.media) {
+			mediaFrame = document.createElement('div');
+			mediaFrame.className = 'dom-media';
+			mediaFrame.style.backgroundColor = block.element.media.placeholderColor;
+			image = document.createElement('img');
+			image.alt = block.element.media.alt;
+			image.src = block.element.media.src;
+			image.draggable = false;
+			mediaFrame.append(image);
+			article.append(mediaFrame);
+		}
+
 		const textCard = block.element.textCard;
 		let content: HTMLDivElement | null = null;
 		if (textCard) {
@@ -149,7 +167,7 @@ export class LayoutDomRenderer {
 					lines: []
 				});
 			}
-		} else {
+		} else if (!block.element.media) {
 			const nameLabel = document.createElement('span');
 			nameLabel.className = 'dom-card-name';
 			article.append(nameLabel);
@@ -162,6 +180,8 @@ export class LayoutDomRenderer {
 				article,
 				badge,
 				content: null,
+				mediaFrame,
+				image,
 				sections,
 				nameLabel,
 				dimensionsLabel,
@@ -174,7 +194,9 @@ export class LayoutDomRenderer {
 					name: '',
 					dimensions: '',
 					badge: '',
-					textPadding: ''
+					textPadding: '',
+					mediaHeight: '',
+					captionTop: ''
 				}
 			};
 			this.cards.set(block.id, card);
@@ -186,6 +208,8 @@ export class LayoutDomRenderer {
 			article,
 			badge,
 			content,
+			mediaFrame,
+			image,
 			sections,
 			geometry: {
 				transform: '',
@@ -196,7 +220,9 @@ export class LayoutDomRenderer {
 				name: '',
 				dimensions: '',
 				badge: '',
-				textPadding: ''
+				textPadding: '',
+				mediaHeight: '',
+				captionTop: ''
 			}
 		};
 		this.cards.set(block.id, card);
@@ -253,6 +279,26 @@ export class LayoutDomRenderer {
 			geometry.badge = badge;
 		}
 
+		if (block.element.media) {
+			const mediaHeight = `${Math.min(
+				Math.round(block.width / block.element.media.aspectRatio),
+				block.height
+			)}px`;
+			if (card.mediaFrame && geometry.mediaHeight !== mediaHeight) {
+				card.mediaFrame.style.height = mediaHeight;
+				geometry.mediaHeight = mediaHeight;
+			}
+			if (card.content && geometry.captionTop !== mediaHeight) {
+				card.content.style.top = mediaHeight;
+				card.content.style.bottom = '0';
+				geometry.captionTop = mediaHeight;
+			}
+		} else if (card.content && geometry.captionTop !== '0px') {
+			card.content.style.top = '0';
+			card.content.style.bottom = '0';
+			geometry.captionTop = '0px';
+		}
+
 		if (block.element.textCard) {
 			const responsivePadding = getResponsiveTextCardPadding(
 				block.element.textCard,
@@ -264,7 +310,7 @@ export class LayoutDomRenderer {
 				card.content.style.padding = textPadding;
 				geometry.textPadding = textPadding;
 			}
-			card.badge.hidden = block.width < 60;
+			card.badge.hidden = block.width < 60 || Boolean(block.element.media);
 			const innerWidth = Math.max(
 				1,
 				block.width - responsivePadding.paddingX * 2

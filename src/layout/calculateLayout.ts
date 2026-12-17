@@ -126,6 +126,15 @@ function validateInput(
 			(!Number.isFinite(element.minHeight) || element.minHeight < 0)) {
 			throw new RangeError(`minHeight inválido para el elemento ${element.id}`);
 		}
+		if (element.media !== undefined && (
+			!Number.isFinite(element.media.aspectRatio) ||
+			element.media.aspectRatio <= 0 ||
+			typeof element.media.src !== 'string' ||
+			typeof element.media.alt !== 'string' ||
+			typeof element.media.placeholderColor !== 'string'
+		)) {
+			throw new RangeError(`media inválido para el elemento ${element.id}`);
+		}
 		const measureHeight: unknown = element.measureHeight;
 		if (measureHeight !== undefined) {
 			if (typeof measureHeight !== 'function') {

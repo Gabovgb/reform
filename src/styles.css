@@ -114,6 +114,19 @@ select {
 	pointer-events: none;
 }
 
+.dom-media {
+	position: relative;
+	width: 100%;
+	overflow: hidden;
+}
+
+.dom-media img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
 .dom-card:not(.dom-card--text) .dom-card-badge {
 	display: none;
 }

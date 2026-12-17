@@ -28,6 +28,8 @@ interface VisualBlock {
 export class LayoutCanvasRenderer {
 	private readonly context: CanvasRenderingContext2D;
 	private readonly visualBlocks = new Map<number, VisualBlock>();
+	private readonly mediaImages = new Map<string, HTMLImageElement>();
+	private lastDrawRequest: { blocks: LayoutBlock[]; frame: CanvasFrame } | null = null;
 
 	constructor(context: CanvasRenderingContext2D) {
 		this.context = context;
@@ -53,6 +55,7 @@ export class LayoutCanvasRenderer {
 			return;
 		}
 
+		this.lastDrawRequest = { blocks, frame };
 		const { context } = this;
 		context.clearRect(0, 0, frame.width, frame.height);
 		context.save();
@@ -121,6 +124,18 @@ export class LayoutCanvasRenderer {
 		context.fill();
 		context.stroke();
 
+		if (element.media) {
+			const mediaHeight = this.drawMedia(block, visual);
+			if (element.textCard) {
+				this.drawTextCard(block, visual, mediaHeight);
+			}
+			context.strokeStyle = element.color;
+			context.lineWidth = 1.5;
+			this.roundRect(visual.x, visual.y, visual.width, visual.height, 6);
+			context.stroke();
+			return;
+		}
+
 		if (element.textCard) {
 			this.drawTextCard(block, visual);
 			return;
@@ -152,18 +167,26 @@ export class LayoutCanvasRenderer {
 		}
 	}
 
-	private drawTextCard(block: LayoutBlock, visual: VisualBlock): void {
+	private drawTextCard(
+		block: LayoutBlock,
+		visual: VisualBlock,
+		topOffset = 0
+	): void {
 		const { context } = this;
 		const textCard = block.element.textCard;
 		if (!textCard) {
 			return;
 		}
 
-		const padding = getResponsiveTextCardPadding(textCard, visual.width);
+		const captionWidth = visual.width;
+		const padding = getResponsiveTextCardPadding(textCard, captionWidth);
 		const innerWidth = Math.max(1, visual.width - padding.paddingX * 2);
 		const innerX = visual.x + padding.paddingX;
-		let cursorY = visual.y + padding.paddingY;
-		const innerHeight = Math.max(0, visual.height - padding.paddingY * 2);
+		let cursorY = visual.y + topOffset + padding.paddingY;
+		const innerHeight = Math.max(
+			0,
+			visual.height - topOffset - padding.paddingY * 2
+		);
 
 		context.save();
 		context.beginPath();
@@ -191,6 +214,71 @@ export class LayoutCanvasRenderer {
 			drawPrepared(textCard.meta, '#94a3b8');
 		}
 		context.restore();
+	}
+
+	private drawMedia(block: LayoutBlock, visual: VisualBlock): number {
+		const media = block.element.media;
+		if (!media) {
+			return 0;
+		}
+
+		const { context } = this;
+		const mediaHeight = Math.min(
+			Math.round(visual.width / media.aspectRatio),
+			visual.height
+		);
+		context.save();
+		this.roundRect(visual.x, visual.y, visual.width, visual.height, 6);
+		context.clip();
+		context.fillStyle = media.placeholderColor;
+		context.fillRect(visual.x, visual.y, visual.width, mediaHeight);
+
+		let image = this.mediaImages.get(media.src);
+		if (!image) {
+			image = new Image();
+			this.mediaImages.set(media.src, image);
+			image.onload = () => {
+				requestAnimationFrame(() => {
+					const latest = this.lastDrawRequest;
+					if (latest) {
+						this.draw(latest.blocks, latest.frame);
+					}
+				});
+			};
+			image.src = media.src;
+		}
+
+		if (image.complete && image.naturalWidth > 0) {
+			const sourceRatio = image.naturalWidth / image.naturalHeight;
+			const targetRatio = visual.width / Math.max(1, mediaHeight);
+			let sourceX = 0;
+			let sourceY = 0;
+			let sourceWidth = image.naturalWidth;
+			let sourceHeight = image.naturalHeight;
+
+			if (sourceRatio > targetRatio) {
+				sourceWidth = image.naturalHeight * targetRatio;
+				sourceX = (image.naturalWidth - sourceWidth) / 2;
+			} else if (sourceRatio < targetRatio) {
+				sourceHeight = image.naturalWidth / targetRatio;
+				sourceY = (image.naturalHeight - sourceHeight) / 2;
+			}
+
+			context.drawImage(
+				image,
+				sourceX,
+				sourceY,
+				sourceWidth,
+				sourceHeight,
+				visual.x,
+				visual.y,
+				visual.width,
+				mediaHeight
+			);
+		}
+
+		context.restore();
+		return mediaHeight;
 	}
 
 	private drawScrollbar(frame: CanvasFrame): void {

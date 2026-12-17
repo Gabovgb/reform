@@ -244,7 +244,7 @@ describe('calculateLayout global invariants', () => {
 				}
 			}
 		}
-	});
+	}, 15_000);
 
 	it.each(layoutPresets)(
 		'$nombre stays within bounds at narrow widths for every strategy',

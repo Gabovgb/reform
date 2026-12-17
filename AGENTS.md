@@ -11,9 +11,9 @@ Guía operativa para agentes y colaboradores que trabajen en este repositorio. L
 - `src/layout/textMeasure.ts`: Adaptador puro de texto en dos etapas (`prepareText` y `layoutPreparedText`) y fábrica de tarjetas textuales (`createTextCardElement`).
 - `src/layout/strategies/`: Implementación de las 8 estrategias (`masonry.ts`, `rows.ts` para `flex-wrap` y `justified-row`, `bento.ts`, `intrinsic-grid.ts`, `switcher.ts`, `asymmetric-split.ts`, `cluster.ts`).
 - `src/layout/metrics.ts`: Cálculo de métricas comparativas (`contentHeight`, `fillRatio`, `stretchOverhead`, `meanCenterDisplacement`).
-- `src/demo/demoElements.ts`: Presets base (`dashboard`, `pinterest-gallery`, `landing-page`) y preset textual experimental (`editorial-feed`).
+- `src/demo/demoElements.ts`: Presets base (`dashboard`, `landing-page`) y presets experimentales (`editorial-feed`, `visual-masonry`).
 - `src/app/LayoutLab.ts` y `src/renderer/LayoutCanvasRenderer.ts`: UI interactiva y renderizado interpolado en `<canvas>`.
-- `scripts/benchmark.ts` y `benchmarks/baseline.json`: Suite base de 72 combinaciones (`3 presets × 3 viewports × 8 estrategias`); el reporte experimental incluye `editorial-feed`.
+- `scripts/benchmark.ts` y `benchmarks/baseline.json`: El benchmark actual genera 48 combinaciones (`2 presets × 3 viewports × 8 estrategias`); el baseline guardado conserva 72 casos de una ejecución anterior. Los reportes alternativos incluyen también los presets experimentales.
 
 ---
 
@@ -59,10 +59,10 @@ Guía operativa para agentes y colaboradores que trabajen en este repositorio. L
   - `pnpm test` — Ejecuta la suite de Vitest, incluidos los barridos geométricos de `320–1300 px` sobre `landing-page` y `editorial-feed` con `gap` `0`, `3` y `10` px.
   - `pnpm exec tsc --noEmit` — Verifica tipado estricto sin emitir archivos.
   - `pnpm run build` — Compila la aplicación de producción.
-  - `pnpm benchmark` — Ejecuta `scripts/benchmark.ts` con los presets base y sobrescribe directamente `benchmarks/baseline.json` (72 combinaciones).
+  - `pnpm benchmark` — Ejecuta `scripts/benchmark.ts` con los presets base y sobrescribe directamente `benchmarks/baseline.json` (48 combinaciones).
   - `pnpm benchmark -- --out benchmarks/text-content.json` — Incluye los presets experimentales, escribe la matriz completa en la ruta indicada y protege `benchmarks/baseline.json`.
 - **Política del baseline:**
-  - `pnpm benchmark` escribe directamente sobre `benchmarks/baseline.json`; ejecútalo únicamente cuando se apruebe actualizar la línea base oficial. Para experimentos comparativos, usa `--out <path>`; el preset experimental `editorial-feed` solo se incluye al escribir en una ruta alternativa.
+  - `pnpm benchmark` escribe directamente sobre `benchmarks/baseline.json`; ejecútalo únicamente cuando se apruebe actualizar la línea base oficial. Para experimentos comparativos, usa `--out <path>`; `editorial-feed` y `visual-masonry` solo se incluyen al escribir en una ruta alternativa.
   - Las métricas geométricas (`contentHeight`, `fillRatio`, `stretchOverhead`, `meanCenterDisplacement`) son deterministas y reproducibles; `executionTimeMs` depende del entorno y de la validación $O(n^2)$ incluida en `calculateLayout`.
 - **Criterio de aceptación:** Pasar `pnpm test` no basta si una corrección viola la identidad del algoritmo o introduce deformación no deseada (`stretchOverhead > 0` en estrategias que deben preservar altura intrínseca).
 
@@ -71,6 +71,6 @@ Guía operativa para agentes y colaboradores que trabajen en este repositorio. L
 ## 5. Registro de decisiones y descartes (Decisions Log)
 
 - **Bento por retícula discreta vs. *greedy free-rectangle packing*:** Se descartó el empaquetado voraz de rectángulos libres con reparación post-hoc porque generaba desalineaciones de grilla y colisiones en ciertos anchos, además de un bucle infinito por precisión flotante a `1243 px` (`gap: 10`). Se reemplazó por tracks discretos con `colSpan` enteros y `MIN_TRACK_WIDTH = 180 px` como mínimo para habilitar columnas adicionales (4 columnas en escritorio, 3 en tablet, 1 en móvil a `360 px`).
-- **Separación de `Masonry` y `Bento`:** `Masonry` se restringió a 1 columna por elemento para no duplicar el comportamiento de spans multicolumna de `Bento`. En presets con anchos heterogéneos (`pinterest-gallery`), los elementos más anchos que un track ocupan fila completa.
+- **Separación de `Masonry` y `Bento`:** `Masonry` se restringió a 1 columna por elemento para no duplicar el comportamiento de spans multicolumna de `Bento`. Los elementos más anchos que un track ocupan una fila completa.
 - **Separación de `Flex Wrap` y `Justified Row`:** `Justified Row` dejó de compartir el reparto equitativo de ancho de `Flex Wrap` y pasó a escalar anchos proporcionalmente según la relación de aspecto base hacia la mediana de alturas.
 - **Descarte de `maxWidth` opcional en `ElementSpec`:** Se probó acotar el ancho máximo por elemento (`[minWidth, maxWidth]`) para evitar compresión prematura al reducir el viewport, pero se descartó porque rompía el ritmo visual y dejaba huecos irregulares dentro de las filas/celdas. Se mantiene el contrato `[minWidth, ∞)` con altura derivada de `measureHeight(width)` o `areaMin / width`.

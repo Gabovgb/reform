@@ -1,51 +1,53 @@
 # ReForm
 
-> Este repositorio no es una librería ni un framework (¿todavía?). Es un laboratorio en progreso para experimentar con motores de layout y descubrir qué enfoques resuelven mejor el problema.
+> Este repositorio no es una librería ni un framework (¿todavía?). Es un laboratorio experimental para comparar estrategias de layout 2D deterministas fuera del DOM.
 
 ---
 
 ## Manifiesto
 
-Llevamos décadas construyendo interfaces con la misma metáfora: cajas dentro de cajas, reglas sobre reglas. CSS no está roto, hace exactamente lo que fue diseñado para hacer. El problema es que fue diseñado para un mundo donde las pantallas no cambiaban de tamaño.
+Llevamos décadas construyendo interfaces con la misma metáfora: cajas dentro de cajas, reglas sobre reglas. CSS no está roto; hace exactamente lo que fue diseñado para hacer. El reto aparece cuando una interfaz acumula contextos, reglas y excepciones que deben seguir funcionando al cambiar el contenido o el espacio disponible.
 
-Hoy el desarrollador tiene que imaginar cada contexto, escribir cada caso, y rezar para que nada colisione. Es un trabajo de predicción disfrazado de diseño.
+En esos casos, el desarrollador tiene que anticipar cómo interactuarán las reglas, escribir cada caso y esperar que nada colisione. Es un trabajo de predicción que puede crecer junto con la complejidad de la interfaz.
 
-Es un sistema frágil porque su modelo mental es el de **cajas con reglas fijas**. Alteras un elemento y desalineas tres componentes abajo. Agregas un breakpoint y introduces un conflicto nuevo. El sistema no sabe **ceder**, solo sabe **obedecer**, y cuando dos reglas se contradicen, falla. No es un problema de sintaxis, es más bien un problema de arquitectura.
+El modelo habitual combina **intención estructural** con reglas que el desarrollador debe ajustar. Cambiar un elemento puede afectar a otros; agregar un breakpoint puede introducir nuevos conflictos. No es un problema de que CSS esté roto, sino una oportunidad para explorar otros modelos de distribución.
 
-CSS ha intentado resolver esto. Flexbox, Grid y Container Queries permiten que los elementos cedan y se adapten sin breakpoints explícitos. Pero lo hacen dentro de la jerarquía del DOM: un padre controla a sus hijos. ¿Se puede explorar otra forma de distribuir el espacio, donde los elementos negocien directamente entre sí sin depender exclusivamente de esa jerarquía?
+Flexbox, Grid y Container Queries ya permiten adaptar interfaces de distintas maneras. ReForm parte de otra pregunta: **¿qué pasa si sacamos el cálculo espacial del DOM y lo tratamos como un problema geométrico puro, determinista y reversible?**
 
-Mientras pensaba en posibles soluciones, me vino a la mente la naturaleza. El agua no tiene `width`, `height` ni `flex` y, sin embargo, encuentra la forma de ocupar el espacio disponible. ¿Hay algo en esa idea que pueda inspirar otra manera de acomodar objetos dentro de un contenedor?
-
-Empecé investigando mecánica de fluidos y terminé en otro lugar: soft body physics. A veces investigas una cosa y encuentras otra. Esa fue una primera dirección para el prototipo, no necesariamente la respuesta.
+Empecé buscando inspiración en la naturaleza: el agua no tiene `width` ni `flex` y encuentra la forma de ocupar el espacio. Probé primero con *soft body physics*. Con los requisitos de ReForm, no se justificó usar la física como motor principal. Eso me llevó a explorar **estrategias deterministas de distribución** que calculan coordenadas a partir de propiedades numéricas declaradas y métricas de contenido preparadas fuera del solver.
 
 ---
 
 ## La hipótesis
 
-> *¿Es posible encontrar formas de distribuir elementos que se adapten mejor a espacios y restricciones cambiantes? ¿Qué modelos resuelven ese problema de manera más estable, predecible y útil?*
+> *¿Es posible comparar políticas deterministas de distribución espacial fuera del DOM para acomodar, envolver y apilar elementos a distintos anchos de forma reversible?*
 
-ReForm explora distintas respuestas a esas preguntas. No parte de que un modelo sea el correcto: el objetivo es probar enfoques y aprender qué funciona, en qué condiciones y con qué limitaciones.
+ReForm calcula geometría fuera del DOM y compara estrategias deterministas. La separación entre una intención **Macro** (la composición de regiones) y una distribución **Micro** (el acomodo de elementos dentro de cada región) queda como una hipótesis abierta para una siguiente etapa.
 
 ---
 
 ## Qué es ReForm
 
-Un **laboratorio experimental para motores de layout 2D adaptativos**.
+Un **laboratorio experimental para motores de layout 2D deterministas fuera del DOM**.
 
-No es una librería ni un framework. Es un espacio para prototipar y comparar maneras de resolver la distribución de elementos. La física de cuerpos blandos fue el primer enfoque, no un compromiso con la arquitectura final; ahora la exploración se orienta hacia motores deterministas.
+No es una librería ni un framework (todavía). Es un entorno para prototipar, visualizar y medir políticas de distribución espacial —`Masonry`, `Bento`, `Justified Row`, `Flex Wrap`, `Intrinsic Grid`, `Switcher`, `Asymmetric Split` y `Cluster`— bajo un mismo contrato:
 
-En ese primer experimento, cada elemento se representaba como un cuerpo con propiedades físicas:
+- **El solver no lee el DOM:** `calculateLayout` opera con los datos del contrato y no obtiene dimensiones de tarjetas desde el navegador. La UI sí observa el tamaño del contenedor para iniciar los cálculos; las alturas de contenido se proporcionan mediante datos o callbacks deterministas preparados fuera del solver.
+- **Reversibilidad:** con los mismos inputs y callbacks puros, volver a un ancho previo produce la misma geometría, sin importar el historial de redimensionamientos.
+- **Geometría compartida:** Canvas y DOM real parten de las coordenadas del solver, aunque cada backend tenga su propio proceso de dibujo y no se prometa paridad visual exacta.
 
-```json
-{
-  "id": "banner",
-  "mass": 90,
-  "stiffness": 0.9,
-  "magnetism": 15
-}
-```
+El experimento inicial con propiedades físicas como `mass`, `stiffness` y `magnetism` queda documentado como el punto de partida que llevó a priorizar el cálculo determinista.
 
-Estas propiedades pertenecen a ese experimento. Otros enfoques podrían necesitar datos, reglas o algoritmos distintos.
+## Alcance actual y límites
+
+Actualmente, el contrato modela una colección plana de elementos dentro de un contenedor. El laboratorio permite comparar cómo responden las estrategias a distintos anchos, incluidos viewports CSS de hasta 50 px y anchos simulados de hasta 1400 px. También admite contenido textual de longitud variable, con medición estimada o medición opcional mediante Canvas, e imágenes con `aspectRatio` conocido.
+
+Frente a sistemas generales de restricciones como Cassowary o AutoLayout, ReForm compara políticas explícitas de distribución. No pretende demostrar que una familia de algoritmos sea universalmente superior: busca observar qué compromisos ofrece cada política para los contenidos y escenarios probados.
+
+**Fuera del alcance actual:**
+- Inferir automáticamente la semántica o jerarquía visual de una interfaz.
+- Publicar una librería o integrarse directamente con frameworks de UI.
+- Componer varias regiones jerárquicas Macro/Micro en una misma vista.
 
 ---
 
@@ -93,23 +95,12 @@ Pretext resuelve lo que hay **dentro** de los objetos y cómo fluye el texto. Re
 
 ---
 
-## Fuera del alcance (por ahora y quien sabe si para siempre)
-
-- Semántica y jerarquía visual humana
-- Cómo se consume el motor (API, componentes, CLI)
-- Integración con frameworks existentes
-
-ReForm explora la distribución espacial, no pretende resolver por sí solo la intención, la jerarquía visual ni la semántica de una interfaz. Una solución geométricamente válida no necesariamente será usable para una persona.
-
-Un criterio importante para evaluar los enfoques será su previsibilidad: mismos inputs, mismo resultado. En los modelos de simulación, un paso fijo puede ayudar a que el resultado no dependa de la tasa de refresco, pero habrá que comprobarlo.
-
-**Pregunta de expansión futura:** ¿Cómo podrían incorporarse la intención y la semántica como señales para un motor de layout? Por ejemplo, ¿debería una acción destructiva influir en la posición de un elemento?
-
----
-
 ## Preguntas y límites
 
 Esto sería deshonesto si no admitiera los problemas que veo en el planteamiento y en los enfoques que pruebe.
+
+**Intención y semántica.**
+¿Cómo podrían incorporarse como señales para un motor de layout? Por ejemplo, ¿debería una acción destructiva influir en la posición de un elemento?
 
 **¿Qué aporta cada enfoque frente a ajustar reglas y prioridades?**
 En un modelo físico se podrían asignar masa, rigidez y magnetismo; en un sistema de restricciones, prioridades numéricas. ¿Cuál resulta más fácil de controlar y produce mejores layouts? No lo sé todavía. El experimento debería ayudar a responderlo.
@@ -157,15 +148,17 @@ Rust y WebAssembly podrían ser opciones si las mediciones justifican optimizar 
 
 ## Benchmark
 
-Ejecuta `pnpm benchmark` para medir las estrategias con los tres presets base en desktop (1000 px), tablet (620 px) y móvil (360 px). El reporte JSON de 72 combinaciones se genera en `benchmarks/baseline.json`; incluye altura, ocupación, estiramiento, desplazamiento entre viewports y tiempo promedio por cálculo. El preset editorial experimental se excluye de esta línea base.
+Ejecuta `pnpm benchmark` para medir las estrategias con los dos presets base actuales en desktop (1000 px), tablet (620 px) y móvil (360 px). La ejecución genera 48 combinaciones; incluye altura, ocupación, estiramiento, desplazamiento entre viewports y tiempo promedio por cálculo. `benchmarks/baseline.json` conserva la matriz anterior de 72 casos, que incluye el preset retirado `pinterest-gallery`; actualizar la línea base requiere aprobación.
 
-Para incluirlo sin alterar el baseline, ejecuta `pnpm benchmark -- --out benchmarks/text-content.json`. Una ruta relativa se resuelve desde la raíz del repositorio y no se permite apuntar `--out` al archivo oficial.
+Los presets experimentales `editorial-feed` y `visual-masonry` se excluyen del baseline oficial. Para incluirlos sin alterar el baseline, ejecuta `pnpm benchmark -- --out benchmarks/experimental-content.json`; ese reporte incluye todos los presets. Una ruta relativa se resuelve desde la raíz del repositorio y no se permite apuntar `--out` al archivo oficial.
 
 El benchmark realiza 20 iteraciones de calentamiento y promedia 100 cálculos por combinación. Las métricas geométricas son reproducibles; el tiempo depende del entorno y se acompaña con la versión de Node y la plataforma para contextualizarlo. El script está incluido en el chequeo habitual con `pnpm exec tsc --noEmit`.
 
 La aplicación presenta el layout a pantalla completa. La Debug Toolbar flotante se abre o cierra con `Alt+D` y permite elegir preset y estrategia, alternar entre el ancho real de la ventana y uno simulado, ajustar `gap` y `padding`, y consultar métricas en vivo. El selector de renderizado permite comparar el canvas con tarjetas DOM reales, posicionadas exclusivamente con las coordenadas del solver y sin retroalimentar mediciones del DOM al layout.
 
 El solver admite viewports CSS menores a 320 px. Si un elemento no cabe en el ancho útil de una sola columna, se ajusta a ese ancho y su altura se vuelve a medir; el texto largo se distribuye por grafemas para evitar que las tarjetas se salgan horizontalmente. En tarjetas textuales, el padding interior se reduce proporcionalmente y ese mismo ancho útil se comparte entre la medición, Canvas y el renderizador DOM. Si el `padding` solicitado no deja al menos 1 px de ancho útil, se reduce al máximo compatible con el viewport.
+
+El preset **Galería visual (Imágenes + Texto)** combina tarjetas con imágenes y captions en varias proporciones. Sus ilustraciones son SVG generados como Data URIs, por lo que ambos renderizadores funcionan sin descargas de red y el solver obtiene la altura de imagen directamente de `width / aspectRatio`.
 
 ---
 
@@ -176,7 +169,7 @@ El solver admite viewports CSS menores a 320 px. Si un elemento no cabe en el an
 
 ## 2026-12-15 — Geometría base y contenido tipográfico
 
-Además de la línea base geométrica de `benchmarks/baseline.json` (72 combinaciones), evalué `editorial-feed`, un preset experimental con tarjetas de texto de longitudes distintas. En este preset, las alturas se calculan con el adaptador determinista de `src/layout/textMeasure.ts`, en lugar de derivarse de `areaMin / width`. El reporte experimental, `benchmarks/text-content.json`, incluye 24 combinaciones adicionales.
+Además de la línea base geométrica anterior de `benchmarks/baseline.json` (72 combinaciones), evalué `editorial-feed`, un preset experimental con tarjetas de texto de longitudes distintas. En este preset, las alturas se calculan con el adaptador determinista de `src/layout/textMeasure.ts`, en lugar de derivarse de `areaMin / width`. El reporte experimental, `benchmarks/text-content.json`, incluye 24 combinaciones adicionales.
 
 ### Comparativa en `editorial-feed`
 
@@ -195,7 +188,7 @@ Valores para desktop (1000 px), tablet (620 px) y móvil (360 px). El desplazami
 
 ### Hallazgos de este preset
 
-1. **El tipo de contenido cambia el resultado de cada modelo.** En `pinterest-gallery`, con medios de relación de aspecto fija, Justified Row alcanza `fillRatio = 0.986` en desktop (`contentHeight = 1569 px`). En `editorial-feed`, baja a `0.287` y `2304 px` de altura. Al estimar las proporciones desde el tamaño base, las tarjetas breves reciben más ancho (hasta unos 563 px) y los artículos extensos menos (hasta unos 113 px), lo que aumenta sus líneas y su altura.
+1. **El tipo de contenido cambia el resultado de cada modelo.** En el preset retirado `pinterest-gallery`, con medios de relación de aspecto fija, Justified Row alcanza `fillRatio = 0.986` en desktop (`contentHeight = 1569 px`). En `editorial-feed`, baja a `0.287` y `2304 px` de altura. Al estimar las proporciones desde el tamaño base, las tarjetas breves reciben más ancho (hasta unos 563 px) y los artículos extensos menos (hasta unos 113 px), lo que aumenta sus líneas y su altura.
 2. **Bento resulta más compacto que Masonry en este feed, sin spans grandes.** Los `minWidth` de las tarjetas rondan los 91–133 px. Masonry calcula hasta 10 tracks de unos 95 px a partir del mínimo menor; las tarjetas que no caben en un track ocupan una fila completa. Bento usa cuatro tracks de 241.75 px y todas las tarjetas tienen `colSpan = 1`; las distribuye mediante `trackBottoms` y conserva sus alturas medidas. En desktop da `716 px` de altura y `stretchOverhead = 0`.
 3. **Igualar alturas de fila puede añadir bastante altura.** En Intrinsic Grid, `stretchOverhead = 1.000` en desktop significa que la altura añadida por igualación equivale a la suma de las alturas medidas; no es una medición directa de área vacía. En tablet el valor es `0.864`.
 4. **Compacidad y desplazamiento de centros son métricas distintas.** En estos viewports, Masonry tiene el menor desplazamiento medio de centros entre estrategias: `175.1 px` de desktop a tablet y `171.2 px` de tablet a móvil. Bento es más compacto en desktop y tablet, pero registra `511.2 px` al pasar de tablet a móvil. Esto describe el cambio geométrico entre esos tamaños, no una medida universal de continuidad perceptual.

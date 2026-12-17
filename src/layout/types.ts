@@ -18,6 +18,12 @@ interface LayoutElementBase {
 	isList?: boolean;
 	minHeight?: number;
 	textCard?: PreparedTextCard;
+	media?: {
+		aspectRatio: number;
+		src: string;
+		alt: string;
+		placeholderColor: string;
+	};
 }
 
 export type LayoutElement = LayoutElementBase & (
