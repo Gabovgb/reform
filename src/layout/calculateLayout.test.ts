@@ -560,6 +560,114 @@ describe('calculateLayout global invariants', () => {
 			]
 		})).toThrow(/gap vertical/);
 	});
+
+	it.each(modes)('returns identical geometry with validate: false and validate: true for %s', (mode) => {
+		const elements = [
+			element(1, { minWidth: 140, areaMin: 20000 }),
+			element(2, { minWidth: 220, measureHeight: (width) => Math.round(width * 0.75) }),
+			element(3, { minWidth: 160, areaMin: 24000 }),
+			element(4, { minWidth: 120, areaMin: 16000 })
+		];
+
+		const defaultResult = calculateLayout(620, elements, {
+			mode,
+			gap: 10,
+			padding: 12
+		});
+		const validatedResult = calculateLayout(620, elements, {
+			mode,
+			gap: 10,
+			padding: 12,
+			validate: true
+		});
+		const unvalidatedResult = calculateLayout(620, elements, {
+			mode,
+			gap: 10,
+			padding: 12,
+			validate: false
+		});
+
+		expect(unvalidatedResult).toEqual(validatedResult);
+		expect(validatedResult).toEqual(defaultResult);
+	});
+
+	it('skips validateLayoutResult when validate is false', () => {
+		const duplicateIds = [element(1), element(1)];
+		expect(() => calculateLayout(620, duplicateIds, {
+			mode: 'masonry',
+			gap: 10,
+			padding: 12,
+			validate: true
+		})).toThrow(/aparece más de una vez/);
+
+		const unvalidated = calculateLayout(620, duplicateIds, {
+			mode: 'masonry',
+			gap: 10,
+			padding: 12,
+			validate: false
+		});
+		expect(unvalidated.blocks).toHaveLength(2);
+	});
+
+	it('detects overlaps and gap violations with sweep line regardless of block order', () => {
+		const a = element(1, { minWidth: 100 });
+		const b = element(2, { minWidth: 100 });
+		const c = element(3, { minWidth: 100 });
+		const d = element(4, { minWidth: 100 });
+		const options = { mode: 'masonry' as const, gap: 10, padding: 12 };
+
+		// Unsorted blocks: tall block `a` on left, `c` far below, `b` overlaps `a` on the right
+		const unsortedBlocks = [
+			{ id: c.id, element: c, x: 12, y: 400, width: 100, height: 100, measuredHeight: 100 },
+			{ id: b.id, element: b, x: 80, y: 120, width: 100, height: 100, measuredHeight: 100 },
+			{ id: a.id, element: a, x: 12, y: 12, width: 100, height: 200, measuredHeight: 200 }
+		];
+		expect(() => validateLayoutResult(400, [a, b, c], options, {
+			contentHeight: 512,
+			blocks: unsortedBlocks
+		})).toThrow(/se solapan/);
+		// Ensures sweep line sort did not mutate caller's array order
+		expect(unsortedBlocks.map((block) => block.id)).toEqual([3, 2, 1]);
+
+		// Horizontal gap violation between tall `a` (y=12..212) and lower `b` (y=150..250)
+		expect(() => validateLayoutResult(400, [a, b, c], options, {
+			contentHeight: 512,
+			blocks: [
+				{ id: c.id, element: c, x: 12, y: 400, width: 100, height: 100, measuredHeight: 100 },
+				{ id: b.id, element: b, x: 121.5, y: 150, width: 100, height: 100, measuredHeight: 100 },
+				{ id: a.id, element: a, x: 12, y: 12, width: 100, height: 200, measuredHeight: 200 }
+			]
+		})).toThrow(/gap horizontal/);
+
+		// Vertical gap violation right below the gap - EPSILON threshold across unsorted blocks
+		expect(() => validateLayoutResult(400, [a, b, c, d], options, {
+			contentHeight: 512,
+			blocks: [
+				{ id: d.id, element: d, x: 12, y: 400, width: 100, height: 100, measuredHeight: 100 },
+				{ id: c.id, element: c, x: 12, y: 121.999, width: 100, height: 100, measuredHeight: 100 },
+				{ id: b.id, element: b, x: 150, y: 12, width: 100, height: 100, measuredHeight: 100 },
+				{ id: a.id, element: a, x: 12, y: 12, width: 100, height: 100, measuredHeight: 100 }
+			]
+		})).toThrow(/gap vertical/);
+
+		// Valid layout at exact gap boundary and with gap = 0
+		expect(() => validateLayoutResult(400, [a, b, c], options, {
+			contentHeight: 334,
+			blocks: [
+				{ id: c.id, element: c, x: 12, y: 222, width: 100, height: 100, measuredHeight: 100 },
+				{ id: b.id, element: b, x: 122, y: 12, width: 100, height: 100, measuredHeight: 100 },
+				{ id: a.id, element: a, x: 12, y: 12, width: 100, height: 100, measuredHeight: 100 }
+			]
+		})).not.toThrow();
+
+		expect(() => validateLayoutResult(400, [a, b], { mode: 'masonry', gap: 0, padding: 12 }, {
+			contentHeight: 224,
+			blocks: [
+				{ id: b.id, element: b, x: 12, y: 112, width: 100, height: 100, measuredHeight: 100 },
+				{ id: a.id, element: a, x: 12, y: 12, width: 100, height: 100, measuredHeight: 100 }
+			]
+		})).not.toThrow();
+	});
 });
 
 describe('calculateLayoutMetrics', () => {

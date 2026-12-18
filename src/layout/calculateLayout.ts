@@ -7,6 +7,8 @@ import { calculateAsymmetricSplitLayout } from './strategies/asymmetric-split';
 import { calculateClusterLayout } from './strategies/cluster';
 import type { LayoutBlock, LayoutElement, LayoutOptions, LayoutResult } from './types';
 
+const EPSILON = 1e-4;
+
 function getEffectivePadding(containerWidth: number, padding: number): number {
 	return Math.min(padding, Math.max(0, (containerWidth - 1) / 2));
 }
@@ -89,7 +91,9 @@ export function calculateLayout(
 			measureHeight
 		);
 
-	validateLayoutResult(containerWidth, elements, options, result);
+	if (options.validate !== false) {
+		validateLayoutResult(containerWidth, elements, options, result);
+	}
 	return result;
 }
 
@@ -179,21 +183,21 @@ export function validateLayoutResult(
 			!Number.isFinite(block.measuredHeight)) {
 			throw new RangeError(`geometría inválida para el elemento ${block.id}`);
 		}
-		if (block.x < effectivePadding - 0.0001 ||
-			block.y < effectivePadding - 0.0001 ||
+		if (block.x < effectivePadding - EPSILON ||
+			block.y < effectivePadding - EPSILON ||
 			block.width <= 0 || block.height < 0 || block.measuredHeight < 0) {
 			throw new RangeError(`bloque fuera de las reglas básicas: ${block.id}`);
 		}
-		if (block.x + block.width > usableRight + 0.0001) {
+		if (block.x + block.width > usableRight + EPSILON) {
 			throw new RangeError(`bloque excede el ancho del contenedor: ${block.id}`);
 		}
-		if (block.y + block.height > result.contentHeight + 0.0001) {
+		if (block.y + block.height > result.contentHeight + EPSILON) {
 			throw new RangeError(`bloque excede contentHeight: ${block.id}`);
 		}
-		if (block.height + 0.0001 < block.measuredHeight) {
+		if (block.height + EPSILON < block.measuredHeight) {
 			throw new RangeError(`el bloque ${block.id} es más bajo que su altura medida`);
 		}
-		if (block.width + 0.0001 < block.element.minWidth &&
+		if (block.width + EPSILON < block.element.minWidth &&
 			containerWidth - effectivePadding * 2 >= block.element.minWidth) {
 			throw new RangeError(`el bloque ${block.id} viola su minWidth`);
 		}
@@ -205,36 +209,40 @@ export function validateLayoutResult(
 		}
 	}
 
-	for (let i = 0; i < result.blocks.length; i++) {
-		const a = result.blocks[i];
-		for (let j = i + 1; j < result.blocks.length; j++) {
-			const b = result.blocks[j];
+	const sortedBlocks = [...result.blocks].sort((a, b) => a.y - b.y);
+	for (let i = 0; i < sortedBlocks.length; i++) {
+		const a = sortedBlocks[i];
+		for (let j = i + 1; j < sortedBlocks.length; j++) {
+			const b = sortedBlocks[j];
+			if (b.y >= a.y + a.height + gap - EPSILON) {
+				break;
+			}
 			const overlapX = Math.min(a.x + a.width, b.x + b.width) -
 				Math.max(a.x, b.x);
 			const overlapY = Math.min(a.y + a.height, b.y + b.height) -
 				Math.max(a.y, b.y);
-			if (overlapX > 0.0001 && overlapY > 0.0001) {
+			if (overlapX > EPSILON && overlapY > EPSILON) {
 				throw new RangeError(`los bloques ${a.id} y ${b.id} se solapan`);
 			}
-			if (overlapY > 0.0001) {
+			if (overlapY > EPSILON) {
 				const horizontalGap = Math.max(
 					a.x - (b.x + b.width),
 					b.x - (a.x + a.width),
 					0
 				);
-				if (horizontalGap < gap - 0.0001) {
+				if (horizontalGap < gap - EPSILON) {
 					throw new RangeError(
 						`el gap horizontal entre ${a.id} y ${b.id} es insuficiente`
 					);
 				}
 			}
-			if (overlapX > 0.0001) {
+			if (overlapX > EPSILON) {
 				const verticalGap = Math.max(
 					a.y - (b.y + b.height),
 					b.y - (a.y + a.height),
 					0
 				);
-				if (verticalGap < gap - 0.0001) {
+				if (verticalGap < gap - EPSILON) {
 					throw new RangeError(
 						`el gap vertical entre ${a.id} y ${b.id} es insuficiente`
 					);

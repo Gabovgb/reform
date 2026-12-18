@@ -50,6 +50,7 @@ export interface LayoutOptions {
 	mode: LayoutMode;
 	gap: number;
 	padding: number;
+	validate?: boolean;
 }
 
 export interface LayoutMetrics {

@@ -6,15 +6,15 @@ Guía operativa para agentes y colaboradores que trabajen en este repositorio. L
 
 ## 1. Arquitectura y rutas del repositorio
 
-- `src/layout/types.ts`: Contrato plano de entrada (`LayoutElement`, `LayoutOptions`, `LayoutMode`) y salida (`LayoutBlock`, `LayoutResult`). Los elementos pueden incluir texto preparado y metadatos de medios (`aspectRatio`, `src`, `alt`, `placeholderColor`); no hay composición jerárquica de grupos.
-- `src/layout/calculateLayout.ts`: Punto de entrada del solver, validación de entradas, resolución de alturas (`measureHeight` o `areaMin / width`) y validador geométrico global (`validateLayoutResult`).
+- `src/layout/types.ts`: Contrato plano de entrada (`LayoutElement`, `LayoutOptions`, `LayoutMode`) y salida (`LayoutBlock`, `LayoutResult`). `LayoutOptions` admite `validate?: boolean` (`true` por defecto). Los elementos pueden incluir texto preparado y metadatos de medios (`aspectRatio`, `src`, `alt`, `placeholderColor`); no hay composición jerárquica de grupos.
+- `src/layout/calculateLayout.ts`: Punto de entrada del solver, validación de entradas (`validateInput`), resolución de alturas (`measureHeight` o `areaMin / width`) y validador geométrico global (`validateLayoutResult`), omitible en salida cuando `options.validate === false`.
 - `src/layout/textMeasure.ts`: Medición estimada y determinista por defecto, callback opcional para medir anchos, preparación de texto (`prepareText`), envoltura pura (`layoutPreparedText`) y fábrica de tarjetas (`createTextCardElement`). Los tokens largos se parten por grafemas; Canvas y DOM comparten el helper de padding y `layoutPreparedText` para las líneas. DOM añade `overflow-wrap: anywhere` como protección adicional.
 - `src/layout/strategies/`: Implementación de las 8 estrategias (`masonry.ts`, `rows.ts` para `flex-wrap` y `justified-row`, `bento.ts`, `intrinsic-grid.ts`, `switcher.ts`, `asymmetric-split.ts`, `cluster.ts`).
 - `src/layout/metrics.ts`: Cálculo de métricas comparativas (`contentHeight`, `fillRatio`, `stretchOverhead`, `meanCenterDisplacement`).
 - `src/demo/demoElements.ts` y `src/demo/proceduralMedia.ts`: Presets base (`dashboard`, `landing-page`), presets experimentales (`editorial-feed`, `visual-masonry`) y generador determinista de SVG Data URI. `visual-masonry` demuestra medios y captions; el descriptor `media` también puede usarse con otros elementos.
 - `src/app/LayoutLab.ts`: UI, selección de preset/estrategia/backend, observación del ancho del escenario y medición tipográfica opcional. El loop de frames informa errores en `#layout-status` y sigue solicitando frames. `src/renderer/canvasTextMeasurer.ts` usa `OffscreenCanvas` cuando está disponible y un `<canvas>` como alternativa.
 - `src/renderer/LayoutCanvasRenderer.ts` y `src/renderer/LayoutDomRenderer.ts`: Renderizadores que consumen la geometría del solver. Canvas interpola visualmente y cachea imágenes; DOM real reutiliza nodos posicionados por coordenadas, sin medirlos para retroalimentar el layout. Sus transiciones visuales no garantizan equivalencia píxel a píxel.
-- `scripts/benchmark.ts` y `benchmarks/baseline.json`: El benchmark actual genera 48 combinaciones (`2 presets base × 3 viewports × 8 estrategias`); el baseline guardado conserva 72 casos de una ejecución anterior. Los reportes alternativos incluyen los 4 presets actuales.
+- `scripts/benchmark.ts` y `benchmarks/baseline.json`: El benchmark actual genera 48 combinaciones (`2 presets base × 3 viewports × 8 estrategias`); el baseline guardado conserva 72 casos de una ejecución anterior. Los reportes alternativos incluyen los 4 presets actuales. `scripts/stress-test.ts` es un script aislado para medir rendimiento y validez geométrica en `n = [100, 500, 1000, 2500]`.
 
 ---
 
@@ -49,6 +49,8 @@ Guía operativa para agentes y colaboradores que trabajen en este repositorio. L
    - El preset actual usa SVG Data URI deterministas para funcionar sin descargas de red.
 7. **Validador global (`validateLayoutResult`):**
    - Comprueba geometría finita, un bloque por elemento, límites horizontales y verticales, altura suficiente, `minWidth` cuando cabe en el ancho útil, solapamiento par a par y gap mínimo cuando dos bloques comparten proyección en el otro eje.
+   - Para la comprobación par a par ordena una copia superficial de `result.blocks` por `y` ascendente (*Sweep Line*) con corte temprano cuando `b.y >= a.y + a.height + gap - 1e-4`, sin mutar `result.blocks`.
+   - `options.validate === false` omite únicamente `validateLayoutResult` (mantiene `validateInput`).
    - El límite horizontal se evalúa con el padding efectivo, no necesariamente con el padding solicitado. La validación no recalcula `minHeight`: este ya forma parte de `measuredHeight`.
 
 ---
@@ -70,10 +72,11 @@ Guía operativa para agentes y colaboradores que trabajen en este repositorio. L
   - `pnpm run build` — Ejecuta TypeScript y compila la aplicación de producción.
   - `pnpm benchmark` — Ejecuta `scripts/benchmark.ts` con los dos presets base y sobrescribe `benchmarks/baseline.json` con 48 casos.
   - `pnpm benchmark -- --out benchmarks/experimental-content.json` — Incluye los cuatro presets actuales (96 casos), escribe en la ruta indicada y protege `benchmarks/baseline.json`.
+  - `pnpm exec tsx scripts/stress-test.ts` — Ejecuta la prueba de estrés aislada (`n = [100, 500, 1000, 2500]`, 8 estrategias) comparando solver puro (`validate: false`) frente a validación *Sweep Line* (`validate: true`), sin tocar `benchmarks/baseline.json`.
 - **Política del baseline:**
   - `pnpm benchmark` escribe directamente sobre `benchmarks/baseline.json`; ejecútalo únicamente cuando se apruebe actualizar la línea base oficial. El archivo guardado aún conserva 72 casos de cuando `pinterest-gallery` era un preset base; no lo regeneres como parte de una tarea no relacionada con benchmarks.
   - Para experimentos comparativos, usa `--out <path>`; `editorial-feed` y `visual-masonry` solo se incluyen al escribir en una ruta alternativa. Esa ruta se sobrescribe si ya existe.
-  - Las métricas geométricas (`contentHeight`, `fillRatio`, `stretchOverhead`, `meanCenterDisplacement`) son deterministas y reproducibles; `executionTimeMs` depende del entorno y de la validación $O(n^2)$ incluida en `calculateLayout`.
+  - Las métricas geométricas (`contentHeight`, `fillRatio`, `stretchOverhead`, `meanCenterDisplacement`) son deterministas y reproducibles; `executionTimeMs` depende del entorno y de la validación geométrica incluida por defecto en `calculateLayout` (*Sweep Line* sobre `y`, típico $O(n \log n)$ y peor caso $O(n^2)$, desactivable con `validate: false`).
 - **Criterio de aceptación:** Pasar `pnpm test` no basta si una corrección cambia la identidad de una estrategia, rompe los límites geométricos o introduce estiramiento en estrategias que deben conservar altura medida (`masonry`, `bento`, `flex-wrap`, `justified-row`, `cluster`).
 
 ---

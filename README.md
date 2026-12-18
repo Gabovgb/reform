@@ -167,6 +167,29 @@ El preset **Galería visual (Imágenes + Texto)** combina tarjetas con imágenes
 *Las entradas se ordenan de la más reciente a la más antigua. El proceso es el producto (creo que eso es liberador).*
 ---
 
+## 2026-12-18 — Prueba de estrés (`n = 2500`) y validador con *Sweep Line*
+
+Antes de seguir agregando presets o estrategias, faltaba comprobar cómo escala el solver cuando deja de medir 16 tarjetas y pasa a cientos o miles de elementos.
+
+### Qué se cambió
+- **Validador con *Sweep Line* (`validateLayoutResult`):** se reemplazó la comparación ciega todos contra todos (O(n²)) por un ordenamiento superficial por `y` ascendente con corte temprano (`break` cuando `b.y >= a.y + a.height + gap - 1e-4`), manteniendo intactas todas las comprobaciones de solapamiento y `gap` sin mutar `result.blocks`. En el caso típico —donde pocos bloques comparten el mismo intervalo vertical `y` se comporta cerca de O(n log n), el peor caso teórico sigue siendo O(n²) si muchos bloques se solapan en `y` (por ejemplo, cientos de columnas en una sola fila o un bloque muy alto que abarque muchas filas).
+- **Validación opcional (`validate?: boolean`):** se añadió la bandera a `LayoutOptions` (por defecto `true` para conservar retrocompatibilidad con tests, UI y benchmarks). Cuando es `false`, omite la validación geométrica de salida (`validateLayoutResult`) y devuelve el resultado directamente, pero mantiene intacta la validación de entrada (`validateInput`: dimensiones, `gap`, `padding`, `mode` y propiedades de los elementos).
+- **Script aislado (`scripts/stress-test.ts`):** evalúa `n = [100, 500, 1000, 2500]` en las 8 estrategias (`width = 1000`, `gap = 4`, `padding = 12`) sin alterar `benchmarks/baseline.json` ni `src/demo/demoElements.ts`.
+
+### Resultados
+Medidos en Node.js mediante `pnpm exec tsx scripts/stress-test.ts` (el tiempo depende del entorno de ejecución):
+
+- **32 de 32 combinaciones válidas en toda la corrida (`n = 100..2500`)**, incluidas las 8 estrategias a `n = 2500` (`geometryValid: 'OK'`, cero colisiones y cero violaciones de `gap`).
+- **A `n = 2500`, solver puro (`validate: false`):** entre **`0.109 ms`** (`asymmetric-split`) y **`2.159 ms`** (`justified-row`). Las estrategias que apilan casi todo en 1 columna (`asymmetric-split` con `0.109 ms` y `switcher` con `0.338 ms`) son considerablemente más baratas que las multipista (`flex-wrap` con `1.648 ms` y `justified-row` con `2.159 ms`).
+- **A `n = 2500`, con validación *Sweep Line* (`validate: true`):** entre **`0.682 ms`** y **`3.813 ms`** (`masonry`).
+
+### Conclusión
+Estos tiempos corresponden únicamente al **cálculo geométrico en Node.js** con elementos sintéticos ligeros (`areaMin / width` y `Math.round(width / aspectRatio)`). No incluyen reflujo de texto largo ni el pintado/actualización de 2,500 nodos en Canvas o DOM real, donde probablemente viviría el cuello de botella visual en una aplicación real.
+
+Aun con esa salvedad, para esta escala el solver y el validador consumen apenas una fracción pequeña de un frame (`16.6 ms` a 60 fps / `8.3 ms` a 120 fps), por lo que de momento no se justifica añadir la complejidad de una rejilla espacial (*spatial hashing*): *Sweep Line* junto con la opción `validate: false` cubre sobradamente el escenario probado.
+
+---
+
 ## 2026-12-15 — Geometría base y contenido tipográfico
 
 Además de la línea base geométrica anterior de `benchmarks/baseline.json` (72 combinaciones), evalué `editorial-feed`, un preset experimental con tarjetas de texto de longitudes distintas. En este preset, las alturas se calculan con el adaptador determinista de `src/layout/textMeasure.ts`, en lugar de derivarse de `areaMin / width`. El reporte experimental, `benchmarks/text-content.json`, incluye 24 combinaciones adicionales.
