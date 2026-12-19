@@ -29,18 +29,17 @@ function measureNodeHeight(node: HTMLElement, width: number): number {
 	return measured;
 }
 
+function escapeSelectorId(id: LayoutElement['id']): string {
+	const raw = String(id);
+	return typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+		? CSS.escape(raw)
+		: raw.replace(/"/g, '\\"');
+}
+
 /**
- * Observa cambios de tamaño en `container` con ResizeObserver y aplica
- * automáticamente el layout calculado por ReForm.
- *
- * - Guarda `lastWidth` para evitar re-renders innecesarios.
- * - Con `autoHeight: true`, inyecta `measureHeight` desde el DOM para los hijos
- *   `[data-reform-id="${id}"]` que no traigan `fixedHeight`, `aspectRatio` ni `measureHeight`.
- * - Si `onUpdate` se pasa, se invoca con el `LayoutResult`.
- * - Si no, aplica `container.style.height` y posiciona hijos con
- *   `data-reform-id="${id}"` usando `width`, `height` y `transform`.
- *
- * Devuelve `{ update, destroy }` para actualizar elementos/opciones o limpiar el observer.
+ * Observa cambios de tamaño en `container` con ResizeObserver (agrupados con
+ * `requestAnimationFrame`), así como cambios de contenido e imágenes internas
+ * cuando `autoHeight` está activo.
  */
 export function observeLayout(
 	container: HTMLElement,
@@ -51,10 +50,13 @@ export function observeLayout(
 	let lastWidth = -1;
 	let currentElements = elements;
 	let currentOptions = options;
-	let observer: ResizeObserver | null = null;
+	let resizeObserver: ResizeObserver | null = null;
+	let mutationObserver: MutationObserver | null = null;
+	let rafId: number | null = null;
+	let pendingWidth: number | null = null;
 
 	const findChild = (id: LayoutElement['id']): HTMLElement | null =>
-		container.querySelector(`[data-reform-id="${id}"]`) as HTMLElement | null;
+		container.querySelector(`[data-reform-id="${escapeSelectorId(id)}"]`) as HTMLElement | null;
 
 	const resolveElements = (): LayoutElement[] => {
 		const { autoHeight } = currentOptions;
@@ -117,18 +119,58 @@ export function observeLayout(
 		}
 	};
 
-	const start = (): void => {
-		if (observer) {
-			observer.disconnect();
+	const scheduleLayout = (width: number, force = false): void => {
+		if (force) {
+			lastWidth = -1;
 		}
-		observer = new ResizeObserver((entries) => {
-			for (const entry of entries) {
-				const width = Math.floor(entry.contentRect.width);
-				applyLayout(width);
+		pendingWidth = width;
+		if (rafId !== null) {
+			return;
+		}
+		rafId = requestAnimationFrame(() => {
+			rafId = null;
+			if (pendingWidth !== null) {
+				const w = pendingWidth;
+				pendingWidth = null;
+				applyLayout(w);
 			}
 		});
-		observer.observe(container);
-		// Medición inicial
+	};
+
+	const handleChildLoad = (event: Event): void => {
+		if (!currentOptions.autoHeight) return;
+		const target = event.target as HTMLElement | null;
+		if (target && (target.tagName === 'IMG' || target.tagName === 'VIDEO')) {
+			scheduleLayout(container.clientWidth, true);
+		}
+	};
+
+	const start = (): void => {
+		if (resizeObserver) {
+			resizeObserver.disconnect();
+		}
+		resizeObserver = new ResizeObserver((entries) => {
+			const lastEntry = entries[entries.length - 1];
+			if (!lastEntry) return;
+			scheduleLayout(Math.floor(lastEntry.contentRect.width));
+		});
+		resizeObserver.observe(container);
+
+		if (typeof MutationObserver !== 'undefined') {
+			mutationObserver = new MutationObserver(() => {
+				if (!currentOptions.autoHeight) return;
+				scheduleLayout(container.clientWidth, true);
+			});
+			mutationObserver.observe(container, {
+				childList: true,
+				subtree: true,
+				characterData: true
+			});
+		}
+
+		container.addEventListener('load', handleChildLoad, true);
+
+		// Medición inicial síncrona para evitar FOUC
 		applyLayout(container.clientWidth);
 	};
 
@@ -142,14 +184,23 @@ export function observeLayout(
 			if (nextOptions) {
 				currentOptions = nextOptions;
 			}
-			lastWidth = -1;
-			applyLayout(container.clientWidth);
+			scheduleLayout(container.clientWidth, true);
 		},
 		destroy: () => {
-			if (observer) {
-				observer.disconnect();
-				observer = null;
+			if (rafId !== null) {
+				cancelAnimationFrame(rafId);
+				rafId = null;
 			}
+			pendingWidth = null;
+			if (resizeObserver) {
+				resizeObserver.disconnect();
+				resizeObserver = null;
+			}
+			if (mutationObserver) {
+				mutationObserver.disconnect();
+				mutationObserver = null;
+			}
+			container.removeEventListener('load', handleChildLoad, true);
 		}
 	};
 }

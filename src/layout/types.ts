@@ -11,7 +11,7 @@ export type LayoutMode =
 	| 'cluster';
 
 interface LayoutElementBase {
-	id: number;
+	id: string | number;
 	name: string;
 	minWidth: number;
 	color: string;

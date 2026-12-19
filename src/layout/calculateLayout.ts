@@ -168,7 +168,7 @@ export function validateLayoutResult(
 		throw new RangeError('el layout debe contener exactamente un bloque por elemento');
 	}
 
-	const blockById = new Map<number, LayoutBlock>();
+	const blockById = new Map<LayoutElement['id'], LayoutBlock>();
 	const usableRight = containerWidth - effectivePadding;
 
 	for (const block of result.blocks) {
