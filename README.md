@@ -1,6 +1,6 @@
 # ReForm
 
-> Este repositorio no es una librería ni un framework (¿todavía?). Es un laboratorio experimental para comparar estrategias de layout 2D deterministas fuera del DOM.
+> ReForm es un laboratorio experimental para comparar estrategias de layout 2D deterministas fuera del DOM. El repositorio también incluye un core empaquetable y un adaptador DOM opcional; todavía no se distribuye como paquete público.
 
 ---
 
@@ -30,7 +30,7 @@ ReForm calcula geometría fuera del DOM y compara estrategias deterministas. La 
 
 Un **laboratorio experimental para motores de layout 2D deterministas fuera del DOM**.
 
-No es una librería ni un framework (todavía). Es un entorno para prototipar, visualizar y medir políticas de distribución espacial —`Masonry`, `Bento`, `Justified Row`, `Flex Wrap`, `Intrinsic Grid`, `Switcher`, `Asymmetric Split` y `Cluster`— bajo un mismo contrato:
+Es un entorno para prototipar, visualizar y medir políticas de distribución espacial —`Masonry`, `Bento`, `Justified Row`, `Flex Wrap`, `Intrinsic Grid`, `Switcher`, `Asymmetric Split` y `Cluster`— bajo un mismo contrato. También genera una API empaquetable experimental: el core geométrico y el adaptador DOM se construyen como entradas separadas, aunque el paquete continúa marcado como privado y no está listo para distribución pública:
 
 - **El solver no lee el DOM:** `calculateLayout` opera con los datos del contrato y no obtiene dimensiones de tarjetas desde el navegador. La UI sí observa el tamaño del contenedor para iniciar los cálculos; las alturas de contenido se proporcionan mediante datos o callbacks deterministas preparados fuera del solver.
 - **Reversibilidad:** con los mismos inputs y callbacks puros, volver a un ancho previo produce la misma geometría, sin importar el historial de redimensionamientos.
@@ -46,8 +46,14 @@ Frente a sistemas generales de restricciones como Cassowary o AutoLayout, ReForm
 
 **Fuera del alcance actual:**
 - Inferir automáticamente la semántica o jerarquía visual de una interfaz.
-- Publicar una librería o integrarse directamente con frameworks de UI.
+- Distribuir una versión pública y estable del paquete o mantener wrappers específicos para frameworks.
 - Componer varias regiones jerárquicas Macro/Micro en una misma vista.
+
+## API empaquetada (experimental)
+
+Ejecuta `pnpm run build:lib` para generar los bundles y sus declaraciones TypeScript en `dist-lib/`. La entrada `reform` (`dist-lib/index.js`) contiene el core sin acceso al DOM; la entrada `reform/dom` (`dist-lib/dom.js`) expone `observeLayout`. Por defecto, el adaptador aplica la geometría a nodos `[data-reform-id]`; también puede entregar el resultado mediante `onUpdate`. Con `autoHeight: true`, mide `scrollHeight` fuera del solver y reacciona a cambios de contenido e imágenes. El core y el adaptador tienen responsabilidades separadas: el primero calcula geometría pura; el segundo integra con el DOM.
+
+La integración se probó manualmente desde TypeScript vanilla y Vue 3, con resultados satisfactorios. Esto es una comprobación práctica inicial, no una matriz automatizada de compatibilidad. El paquete sigue con `"private": true` y no se publica actualmente en npm.
 
 ---
 
@@ -165,6 +171,20 @@ El preset **Galería visual (Imágenes + Texto)** combina tarjetas con imágenes
 ## Bitácora de investigación
 
 *Las entradas se ordenan de la más reciente a la más antigua. El proceso es el producto (creo que eso es liberador).*
+---
+
+## 2026-12-19 — Core empaquetable y adaptador DOM opcional
+
+ReForm ya no es únicamente el laboratorio visual: el repositorio también construye una API experimental reutilizable, separando el cálculo geométrico puro de la integración con el DOM.
+
+- **Contrato del core:** los IDs aceptan `string | number`. `resolveBlockHeight` resuelve alturas con prioridad `measureHeight` > `fixedHeight` > `aspectRatio` del elemento > `areaMin / width`, usando un ancho seguro.
+- **Bundles separados:** `pnpm run build:lib` genera `dist-lib/index.js` para el core y `dist-lib/dom.js` para el subpath `reform/dom`, además de sus declaraciones TypeScript. `pnpm exec node scripts/verify-lib.mjs` comprueba en Node.js que el core funciona sin `window` ni `document` y soporta las ocho estrategias.
+- **Adaptador reactivo:** `observeLayout` agrupa cambios de tamaño con `ResizeObserver` y `requestAnimationFrame`. La opción `autoHeight` mide `scrollHeight` fuera del core y reacciona a cambios de contenido y a la carga de medios; `destroy()` libera observers y listeners.
+- **Prueba de integración manual:** la API se probó en una aplicación TypeScript vanilla y en Vue 3, con resultados satisfactorios. Es una prueba práctica inicial, no una matriz automatizada de compatibilidad.
+- **Verificación del repositorio:** `pnpm test` (116 pruebas), `pnpm exec tsc --noEmit`, `pnpm run build`, `pnpm run build:lib` y la verificación del bundle en Node.js pasaron en esta sesión.
+
+El paquete permanece marcado como privado (`"private": true`): todavía no se distribuye públicamente ni se considera una versión estable.
+
 ---
 
 ## 2026-12-18 — Prueba de estrés (`n = 2500`) y validador con *Sweep Line*
