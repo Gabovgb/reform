@@ -5,16 +5,37 @@ import {
 	type LayoutResult
 } from './index';
 
-type ObserveLayoutReturn = {
-	update: (nextElements?: LayoutElement[], nextOptions?: LayoutOptions) => void;
+export type ObserveLayoutOptions = LayoutOptions & {
+	/**
+	 * Si es `true`, mide automáticamente la altura real en el DOM (`scrollHeight`)
+	 * de cualquier elemento que no defina `fixedHeight`, `aspectRatio` ni `measureHeight`.
+	 */
+	autoHeight?: boolean;
+};
+
+export type ObserveLayoutReturn = {
+	update: (nextElements?: LayoutElement[], nextOptions?: ObserveLayoutOptions) => void;
 	destroy: () => void;
 };
+
+function measureNodeHeight(node: HTMLElement, width: number): number {
+	const prevWidth = node.style.width;
+	const prevHeight = node.style.height;
+	node.style.width = `${width}px`;
+	node.style.height = 'auto';
+	const measured = Math.ceil(node.scrollHeight);
+	node.style.width = prevWidth;
+	node.style.height = prevHeight;
+	return measured;
+}
 
 /**
  * Observa cambios de tamaño en `container` con ResizeObserver y aplica
  * automáticamente el layout calculado por ReForm.
  *
  * - Guarda `lastWidth` para evitar re-renders innecesarios.
+ * - Con `autoHeight: true`, inyecta `measureHeight` desde el DOM para los hijos
+ *   `[data-reform-id="${id}"]` que no traigan `fixedHeight`, `aspectRatio` ni `measureHeight`.
  * - Si `onUpdate` se pasa, se invoca con el `LayoutResult`.
  * - Si no, aplica `container.style.height` y posiciona hijos con
  *   `data-reform-id="${id}"` usando `width`, `height` y `transform`.
@@ -24,13 +45,43 @@ type ObserveLayoutReturn = {
 export function observeLayout(
 	container: HTMLElement,
 	elements: LayoutElement[],
-	options: LayoutOptions,
+	options: ObserveLayoutOptions,
 	onUpdate?: (result: LayoutResult) => void
 ): ObserveLayoutReturn {
 	let lastWidth = -1;
 	let currentElements = elements;
 	let currentOptions = options;
 	let observer: ResizeObserver | null = null;
+
+	const findChild = (id: LayoutElement['id']): HTMLElement | null =>
+		container.querySelector(`[data-reform-id="${id}"]`) as HTMLElement | null;
+
+	const resolveElements = (): LayoutElement[] => {
+		const { autoHeight } = currentOptions;
+		if (!autoHeight) {
+			return currentElements;
+		}
+
+		return currentElements.map((el) => {
+			if (
+				el.measureHeight ||
+				el.fixedHeight !== undefined ||
+				el.aspectRatio !== undefined
+			) {
+				return el;
+			}
+
+			const child = findChild(el.id);
+			if (!child) {
+				return el;
+			}
+
+			return {
+				...el,
+				measureHeight: (width: number) => measureNodeHeight(child, width)
+			};
+		});
+	};
 
 	const applyLayout = (width: number): void => {
 		const safeWidth = Math.floor(width);
@@ -42,7 +93,9 @@ export function observeLayout(
 		}
 		lastWidth = safeWidth;
 
-		const result = calculateLayout(safeWidth, currentElements, currentOptions);
+		const { autoHeight: _autoHeight, ...layoutOptions } = currentOptions;
+		const resolvedElements = resolveElements();
+		const result = calculateLayout(safeWidth, resolvedElements, layoutOptions);
 
 		if (onUpdate) {
 			onUpdate(result);
@@ -52,9 +105,7 @@ export function observeLayout(
 		container.style.height = `${result.contentHeight}px`;
 
 		for (const block of result.blocks) {
-			const child = container.querySelector(
-				`[data-reform-id="${block.id}"]`
-			) as HTMLElement | null;
+			const child = findChild(block.id);
 			if (!child) {
 				continue;
 			}
