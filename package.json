@@ -10,6 +10,10 @@
     ".": {
       "types": "./dist-lib/index.d.ts",
       "import": "./dist-lib/index.js"
+    },
+    "./dom": {
+      "types": "./dist-lib/dom.d.ts",
+      "import": "./dist-lib/dom.js"
     }
   },
   "files": [
@@ -18,7 +22,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "build:lib": "vite build --config vite.lib.config.ts && tsc -p tsconfig.lib.json",
+    "build:lib": "vite build --config vite.lib.config.ts && tsc -p tsconfig.lib.json && tsc -p tsconfig.dom.json",
     "test": "vitest run",
     "benchmark": "tsx scripts/benchmark.ts",
     "preview": "vite preview"

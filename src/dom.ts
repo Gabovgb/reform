@@ -33,12 +33,16 @@ export function observeLayout(
 	let observer: ResizeObserver | null = null;
 
 	const applyLayout = (width: number): void => {
-		if (width === lastWidth) {
+		const safeWidth = Math.floor(width);
+		if (!Number.isFinite(safeWidth) || safeWidth <= 0) {
 			return;
 		}
-		lastWidth = width;
+		if (safeWidth === lastWidth) {
+			return;
+		}
+		lastWidth = safeWidth;
 
-		const result = calculateLayout(width, currentElements, currentOptions);
+		const result = calculateLayout(safeWidth, currentElements, currentOptions);
 
 		if (onUpdate) {
 			onUpdate(result);

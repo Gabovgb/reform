@@ -7,9 +7,12 @@ export default defineConfig({
 		outDir: 'dist-lib',
 		emptyOutDir: true,
 		lib: {
-			entry: resolve(import.meta.dirname, 'src/index.ts'),
+			entry: {
+				index: resolve(import.meta.dirname, 'src/index.ts'),
+				dom: resolve(import.meta.dirname, 'src/dom.ts')
+			},
 			formats: ['es'],
-			fileName: () => 'index.js'
+			fileName: (_format, entryName) => `${entryName}.js`
 		}
 	}
 });
