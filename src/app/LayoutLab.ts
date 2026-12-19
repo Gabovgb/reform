@@ -132,7 +132,10 @@ export function mountLayoutLab(): void {
 
 	function getNextElementId(currentElements: LayoutElement[]): number {
 		return currentElements.reduce(
-			(maximum, element) => Math.max(maximum, element.id),
+			(maximum, element) =>
+				typeof element.id === 'number'
+					? Math.max(maximum, element.id)
+					: maximum,
 			0
 		);
 	}

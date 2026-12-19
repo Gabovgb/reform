@@ -27,7 +27,7 @@ interface VisualBlock {
 
 export class LayoutCanvasRenderer {
 	private readonly context: CanvasRenderingContext2D;
-	private readonly visualBlocks = new Map<number, VisualBlock>();
+	private readonly visualBlocks = new Map<string | number, VisualBlock>();
 	private readonly mediaImages = new Map<string, HTMLImageElement>();
 	private lastDrawRequest: { blocks: LayoutBlock[]; frame: CanvasFrame } | null = null;
 
@@ -35,7 +35,7 @@ export class LayoutCanvasRenderer {
 		this.context = context;
 	}
 
-	removeVisualBlock(id: number): void {
+	removeVisualBlock(id: string | number): void {
 		this.visualBlocks.delete(id);
 	}
 

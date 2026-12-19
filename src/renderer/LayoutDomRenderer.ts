@@ -46,7 +46,7 @@ interface DomCardNodes {
 
 export class LayoutDomRenderer {
 	private readonly container: HTMLElement;
-	private readonly cards = new Map<number, DomCardNodes>();
+	private readonly cards = new Map<string | number, DomCardNodes>();
 	private visible = false;
 	private initialized = false;
 	private lastResult: LayoutResult | null = null;
