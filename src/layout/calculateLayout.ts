@@ -5,6 +5,7 @@ import { calculateIntrinsicGridLayout } from './strategies/intrinsic-grid';
 import { calculateSwitcherLayout } from './strategies/switcher';
 import { calculateAsymmetricSplitLayout } from './strategies/asymmetric-split';
 import { calculateClusterLayout } from './strategies/cluster';
+import { resolveBlockHeight } from './sizing';
 import type { LayoutBlock, LayoutElement, LayoutOptions, LayoutResult } from './types';
 
 const EPSILON = 1e-4;
@@ -25,9 +26,7 @@ export function calculateLayout(
 	};
 
 	const measureHeight = (element: LayoutElement, width: number): number => {
-		const preferredHeight = element.measureHeight !== undefined
-			? element.measureHeight(width)
-			: element.areaMin / width;
+		const preferredHeight = resolveBlockHeight(element, width);
 		const minHeight = element.minHeight ?? 0;
 
 		if (!Number.isFinite(preferredHeight) || preferredHeight < 0 ||
@@ -46,50 +45,50 @@ export function calculateLayout(
 			measureHeight
 		)
 		: effectiveOptions.mode === 'bento'
-		? calculateBentoLayout(
-			containerWidth,
-			elements,
-			effectiveOptions,
-			measureHeight
-		)
-		: effectiveOptions.mode === 'intrinsic-grid'
-		? calculateIntrinsicGridLayout(
-			containerWidth,
-			elements,
-			effectiveOptions,
-			measureHeight
-		)
-		: effectiveOptions.mode === 'switcher'
-		? calculateSwitcherLayout(
-			containerWidth,
-			elements,
-			effectiveOptions,
-			measureHeight
-		)
-		: effectiveOptions.mode === 'asymmetric-split'
-		? calculateAsymmetricSplitLayout(
+			? calculateBentoLayout(
 				containerWidth,
 				elements,
 				effectiveOptions,
 				measureHeight
 			)
-		: effectiveOptions.mode === 'cluster'
-		? calculateClusterLayout(
-				containerWidth,
-				elements,
-				effectiveOptions,
-				measureHeight
-			)
-		: calculateRowsLayout(
-			containerWidth,
-			elements,
-			{
-				mode: effectiveOptions.mode,
-				gap: effectiveOptions.gap,
-				padding: effectiveOptions.padding
-			},
-			measureHeight
-		);
+			: effectiveOptions.mode === 'intrinsic-grid'
+				? calculateIntrinsicGridLayout(
+					containerWidth,
+					elements,
+					effectiveOptions,
+					measureHeight
+				)
+				: effectiveOptions.mode === 'switcher'
+					? calculateSwitcherLayout(
+						containerWidth,
+						elements,
+						effectiveOptions,
+						measureHeight
+					)
+					: effectiveOptions.mode === 'asymmetric-split'
+						? calculateAsymmetricSplitLayout(
+							containerWidth,
+							elements,
+							effectiveOptions,
+							measureHeight
+						)
+						: effectiveOptions.mode === 'cluster'
+							? calculateClusterLayout(
+								containerWidth,
+								elements,
+								effectiveOptions,
+								measureHeight
+							)
+							: calculateRowsLayout(
+								containerWidth,
+								elements,
+								{
+									mode: effectiveOptions.mode,
+									gap: effectiveOptions.gap,
+									padding: effectiveOptions.padding
+								},
+								measureHeight
+							);
 
 	if (options.validate !== false) {
 		validateLayoutResult(containerWidth, elements, options, result);
@@ -139,17 +138,17 @@ function validateInput(
 		)) {
 			throw new RangeError(`media inválido para el elemento ${element.id}`);
 		}
-		const measureHeight: unknown = element.measureHeight;
-		if (measureHeight !== undefined) {
-			if (typeof measureHeight !== 'function') {
-				throw new TypeError(`measureHeight debe ser una función para el elemento ${element.id}`);
-			}
-		} else if (
-			typeof element.areaMin !== 'number' ||
-			!Number.isFinite(element.areaMin) ||
-			element.areaMin <= 0
-		) {
-			throw new RangeError(`areaMin inválido o faltante para el elemento ${element.id}`);
+		const hasMeasureHeight = typeof element.measureHeight === 'function';
+		const hasAreaMin = typeof element.areaMin === 'number' && Number.isFinite(element.areaMin) && element.areaMin > 0;
+		const hasFixedHeight = typeof element.fixedHeight === 'number' && Number.isFinite(element.fixedHeight) && element.fixedHeight >= 0;
+		const hasAspectRatio = typeof element.aspectRatio === 'number' && Number.isFinite(element.aspectRatio) && element.aspectRatio > 0;
+
+		if (!hasMeasureHeight && !hasAreaMin && !hasFixedHeight && !hasAspectRatio) {
+			throw new RangeError(`se requiere al menos uno de: measureHeight, areaMin, fixedHeight o aspectRatio para el elemento ${element.id}`);
+		}
+
+		if (element.measureHeight !== undefined && typeof element.measureHeight !== 'function') {
+			throw new TypeError(`measureHeight debe ser una función para el elemento ${element.id}`);
 		}
 	}
 }

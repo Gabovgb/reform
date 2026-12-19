@@ -26,10 +26,12 @@ interface LayoutElementBase {
 	};
 }
 
-export type LayoutElement = LayoutElementBase & (
-	| { measureHeight: (width: number) => number; areaMin?: number }
-	| { measureHeight?: undefined; areaMin: number }
-);
+export type LayoutElement = LayoutElementBase & {
+	aspectRatio?: number;
+	fixedHeight?: number;
+	measureHeight?: (width: number) => number;
+	areaMin?: number;
+};
 
 export interface LayoutBlock {
 	id: LayoutElement['id'];

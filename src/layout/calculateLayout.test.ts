@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { calculateLayout, validateLayoutResult } from './calculateLayout';
 import { calculateLayoutMetrics } from './metrics';
 import type { LayoutElement, LayoutMode } from './types';
+import { resolveBlockHeight } from './sizing';
 import { layoutPresets } from '../demo/demoElements';
 
 const element = (id: number, overrides: Partial<LayoutElement> = {}): LayoutElement => ({
@@ -11,6 +12,177 @@ const element = (id: number, overrides: Partial<LayoutElement> = {}): LayoutElem
 	areaMin: 10000,
 	color: '#000',
 	...overrides
+});
+
+describe('calculateLayout with aspectRatio / fixedHeight / measureHeight', () => {
+	const sizingModes: LayoutMode[] = [
+		'masonry',
+		'flex-wrap',
+		'justified-row',
+		'bento',
+		'intrinsic-grid',
+		'switcher',
+		'asymmetric-split',
+		'cluster'
+	];
+
+	it('honora aspectRatio: height = ceil(width / aspectRatio)', () => {
+		const options = { mode: 'masonry' as const, gap: 10, padding: 12 };
+		const aspectElement = element(1, { aspectRatio: 16 / 9 });
+		const result = calculateLayout(600, [aspectElement], options);
+		const block = result.blocks[0];
+
+		expect(block.height).toBe(Math.ceil(block.width / (16 / 9)));
+		expect(() => validateLayoutResult(600, [aspectElement], options, result)).not.toThrow();
+	});
+
+	it('honora fixedHeight como altura fija', () => {
+		const options = { mode: 'flex-wrap' as const, gap: 10, padding: 12 };
+		const fixedElement = element(2, { fixedHeight: 80 });
+		const result = calculateLayout(600, [fixedElement], options);
+
+		expect(result.blocks[0].height).toBe(80);
+	});
+
+	it('honora measureHeight callback puro', () => {
+		const options = { mode: 'flex-wrap' as const, gap: 10, padding: 12 };
+		const measureElement = element(3, { measureHeight: (w) => Math.ceil(w / 2) });
+		const result = calculateLayout(600, [measureElement], options);
+		const block = result.blocks[0];
+
+		expect(block.height).toBe(Math.ceil(block.width / 2));
+	});
+
+	it('mantiene geometría válida en todas las estrategias con las nuevas opciones', () => {
+		const elements = [
+			element(1, { aspectRatio: 16 / 9 }),
+			element(2, { fixedHeight: 80 }),
+			element(3, { measureHeight: (w) => w * 0.5 })
+		];
+
+		for (const mode of sizingModes) {
+			const options = { mode, gap: 10, padding: 12 };
+			const result = calculateLayout(620, elements, options);
+
+			expect(() => validateLayoutResult(620, elements, options, result)).not.toThrow();
+		}
+	});
+
+	it('respeta la prioridad measureHeight > fixedHeight > aspectRatio > areaMin', () => {
+		const options = { mode: 'flex-wrap' as const, gap: 10, padding: 12 };
+		const full = element(4, {
+			measureHeight: () => 111,
+			fixedHeight: 222,
+			aspectRatio: 2,
+			areaMin: 60000
+		});
+		const result = calculateLayout(600, [full], options);
+
+		expect(result.blocks[0].height).toBe(111);
+	});
+});
+
+describe('resolveBlockHeight', () => {
+	it('usa measureHeight si está definido', () => {
+		const el: LayoutElement = {
+			id: 1,
+			name: 'Test',
+			minWidth: 50,
+			color: '#000',
+			measureHeight: (width) => width * 2
+		};
+		expect(resolveBlockHeight(el, 100)).toBe(200);
+	});
+
+	it('usa fixedHeight si está definido (preferente a aspectRatio y areaMin)', () => {
+		const el: LayoutElement = {
+			id: 2,
+			name: 'Test',
+			minWidth: 50,
+			color: '#000',
+			fixedHeight: 30,
+			aspectRatio: 1.5,
+			areaMin: 1000
+		};
+		expect(resolveBlockHeight(el, 100)).toBe(30);
+	});
+
+	it('usa aspectRatio si no hay measureHeight ni fixedHeight', () => {
+		const el: LayoutElement = {
+			id: 3,
+			name: 'Test',
+			minWidth: 50,
+			color: '#000',
+			aspectRatio: 1.5,
+			areaMin: 1000
+		};
+		expect(resolveBlockHeight(el, 100)).toBeCloseTo(100 / 1.5, 8);
+	});
+
+	it('usa areaMin / width si no hay measureHeight/fixedHeight/aspectRatio', () => {
+		const el: LayoutElement = {
+			id: 4,
+			name: 'Test',
+			minWidth: 50,
+			color: '#000',
+			areaMin: 500
+		};
+		expect(resolveBlockHeight(el, 100)).toBe(5);
+	});
+
+	it('usa safeWidth como fallback cuando no hay opciones de sizing', () => {
+		const el: LayoutElement = {
+			id: 5,
+			name: 'Test',
+			minWidth: 50,
+			color: '#000'
+		};
+		expect(resolveBlockHeight(el, 100)).toBe(100);
+	});
+
+	it('devuelve al menos 1 con Math.max(1, ...)', () => {
+		const measureEl: LayoutElement = {
+			id: 6,
+			name: 'Test',
+			minWidth: 50,
+			color: '#000',
+			measureHeight: () => -5
+		};
+		expect(resolveBlockHeight(measureEl, 100)).toBe(1);
+
+		const fixedEl: LayoutElement = {
+			id: 7,
+			name: 'Test',
+			minWidth: 50,
+			color: '#000',
+			fixedHeight: -10
+		};
+		expect(resolveBlockHeight(fixedEl, 100)).toBe(1);
+	});
+
+	it('usa safeWidth cuando el ancho es 0 o negativo', () => {
+		const el: LayoutElement = {
+			id: 8,
+			name: 'Test',
+			minWidth: 50,
+			color: '#000',
+			areaMin: 500
+		};
+		expect(resolveBlockHeight(el, 0)).toBe(500);
+		expect(resolveBlockHeight(el, -50)).toBe(500);
+	});
+
+	it('measureHeight tiene prioridad sobre areaMin', () => {
+		const el: LayoutElement = {
+			id: 9,
+			name: 'Test',
+			minWidth: 50,
+			color: '#000',
+			measureHeight: () => 100,
+			areaMin: 500
+		};
+		expect(resolveBlockHeight(el, 100)).toBe(100);
+	});
 });
 
 const modes: LayoutMode[] = [
